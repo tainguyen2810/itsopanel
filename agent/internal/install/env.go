@@ -27,6 +27,7 @@ const (
 	OptDir      = "/opt/itso"
 	ReleasesDir = "/opt/itso/releases"
 	CurrentLink = "/opt/itso/current"
+	CLILink     = "/usr/local/bin/itso"
 	EtcDir      = "/etc/itso"
 	VarDir      = "/var/lib/itso"
 	LogDir      = "/var/log/itso"
