@@ -40,7 +40,7 @@ QMODE=$(jget "$(agent system.info '{}')" 'd["body"]["data"]["quota_mode"]')
 
 # E1 CPU: stress-ng --cpu 8 trong account CPU 100% → throttled, ≤ ~1 core.
 if command -v stress-ng >/dev/null; then
-  as_acct itsoa "$SA" stress-ng --cpu 8 --timeout 25s --quiet >/dev/null 2>&1 &
+  as_acct itsoa "$SA" stress-ng --cpu 8 --timeout 25s --quiet --temp-path /tmp >/dev/null 2>&1 &
   sleep 3
   before=$(awk '/usage_usec/{print $2}' "$CG/$SA/cpu.stat" 2>/dev/null || echo 0)
   sleep 15
@@ -75,7 +75,8 @@ as_acct itsoa "$SA" bash -c 'for i in $(seq 1 300); do sleep 20 & done 2>/dev/nu
 BOMB=$!
 sleep 3
 pids=$(cat "$CG/$SA/pids.current" 2>/dev/null || echo "?")
-pmax=$(awk '/max/{print $2}' "$CG/$SA/pids.events" 2>/dev/null || echo 0)
+# Kernel < 6.12: sự kiện "max" ghi ở cgroup lá của tiến trình fork, không ở slice đặt TasksMax → cộng cả cây.
+pmax=$(find "$CG/$SA" -name pids.events -exec awk '/^max /{s+=$2} END{print s+0}' {} + 2>/dev/null | awk '{s+=$1} END{print s+0}')
 wait "$BOMB"
 if [ "$pids" != "?" ] && [ "$pids" -le 64 ] && [ "$pmax" -gt 0 ]; then
   row E3 "Fork bomb (300 tiến trình)" "dừng ở TasksMax=64" PASS "pids.current=$pids, pids.events max=$pmax"
