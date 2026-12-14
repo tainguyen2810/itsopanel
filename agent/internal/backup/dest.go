@@ -241,7 +241,9 @@ func (r Repo) URL(localRoot string) string {
 	case "s3":
 		return "s3:" + strings.TrimSuffix(d.Endpoint, "/") + "/" + d.Bucket + "/" + r.Path
 	case "rest":
-		u, _ := url.Parse(strings.TrimSuffix(d.URL, "/") + "/" + r.Path + "/")
+		// rest-server chỉ nhận repo sâu tối đa 2 cấp tính từ gốc (/<user>/<repo> khi --private-repos): đường dẫn lồng
+		// "itso/<server>/acct-<uuid>" trả 404 khi init. Gộp các cấp thành một tên repo.
+		u, _ := url.Parse(strings.TrimSuffix(d.URL, "/") + "/" + strings.ReplaceAll(r.Path, "/", "_") + "/")
 		u.User = url.UserPassword(d.User, d.Password)
 		return "rest:" + u.String()
 	}

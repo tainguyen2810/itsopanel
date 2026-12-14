@@ -42,7 +42,7 @@ func TestParseRepoAndURL(t *testing.T) {
 			"region": "ap-southeast-1", "access_key_id": "AKIAITSODEMO", "secret_access_key": "demo-secret-key"},
 			"s3:https://s3.example.com/itso-backup/" + rpath},
 		{map[string]any{"type": "rest", "destination_uuid": dst, "url": "https://rest.itso.local/itso", "user": "itso",
-			"password": "p@ss/w0rd!x"}, "rest:https://itso:p%40ss%2Fw0rd%21x@rest.itso.local/itso/" + rpath + "/"},
+			"password": "p@ss/w0rd!x"}, "rest:https://itso:p%40ss%2Fw0rd%21x@rest.itso.local/itso/" + strings.ReplaceAll(rpath, "/", "_") + "/"},
 	}
 	for _, c := range cases {
 		r, err := ParseRepo(repoParams(c.dest))
