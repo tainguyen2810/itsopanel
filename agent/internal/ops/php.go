@@ -178,6 +178,21 @@ func (d *Deps) phpPoolApply(ctx context.Context, env *envelope.Envelope) (map[st
 			return nil, opErr(err)
 		}
 	}
+	// Master PHP-FPM chạy dưới uid account nên phải đọc được cấu hình của chính nó (php-fpm -t bên dưới cũng vậy):
+	// /etc/itso/php và /<ver> chỉ cho đi qua (0711), thư mục account 0750 root:<gid account>, account khác không vào được.
+	acctOwner := platform.Owner{GID: int(usr.GID)}
+	for _, dc := range []struct {
+		p     string
+		mode  fs.FileMode
+		owner platform.Owner
+	}{
+		{phpConfBase, 0o711, platform.Owner{}}, {phpConfBase + "/" + ver, 0o711, platform.Owner{}},
+		{phpAcctDir(ver, u), 0o750, acctOwner}, {phpAcctDir(ver, u) + "/pool.d", 0o750, acctOwner},
+	} {
+		if _, err := d.FS.EnsureDir(dc.p, dc.mode, dc.owner); err != nil {
+			return nil, opErr(err)
+		}
+	}
 	// /run/itso/php 1733: mọi master (uid account) tạo được socket nhưng không liệt kê/xóa của nhau.
 	if _, err := d.FS.EnsureDir(phpRunDir, fs.ModeSticky|0o733, platform.Owner{}); err != nil {
 		return nil, opErr(err)
