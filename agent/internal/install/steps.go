@@ -276,8 +276,9 @@ func stepRelease(_ context.Context, e *Env, _ Options, r *Release) error {
 		owner platform.Owner
 	}{
 		// /etc/itso 0751: itso-redis (redis.conf) và itso-relay (relay/) phải đi qua được; không liệt kê được,
-		// từng file tự giữ quyền (itso.env, agent.key 0640 root:itso). /var/log/itso: itso-web ghi web-access.log.
-		{EtcDir, 0o751, e.rootGroup("itso")}, {VarDir, 0o750, e.rootGroup("itso")}, {LogDir, 0o770, e.rootGroup("itso")},
+		// từng file tự giữ quyền (itso.env, agent.key 0640 root:itso). /var/lib/itso 0751: nginx (www-data) tới được webroot
+		// ACME và trang tạm khóa (agent giữ quyền từng thư mục con). /var/log/itso: itso-web ghi web-access.log.
+		{EtcDir, 0o751, e.rootGroup("itso")}, {VarDir, 0o751, e.rootGroup("itso")}, {LogDir, 0o770, e.rootGroup("itso")},
 		{BackupDir, 0o711, platform.Owner{}}, // pg_dump (postgres) đi qua tới PGDumpDir, xem pgDumpTo
 		// Phase 6: chunk upload do panel (itso) ghi, agent (root) đọc khi commit; cron/SSH key do agent quản lý.
 		{VarDir + "/uploads", 0o700, e.userOwner("itso")},

@@ -1,1 +1,13 @@
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot
+setfacl -m u:www-data:r-x /var/lib/itso/acme/webroot
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot/.well-known
+setfacl -m u:www-data:r-x /var/lib/itso/acme/webroot/.well-known
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot/.well-known/acme-challenge
+setfacl -m u:www-data:r-x /var/lib/itso/acme/webroot/.well-known/acme-challenge
+getfacl --omit-header --absolute-names /var/lib/itso/suspended
+setfacl -m u:www-data:r-x /var/lib/itso/suspended
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot/.well-known/acme-challenge
+setfacl -m d:u:www-data:r-x /var/lib/itso/acme/webroot/.well-known/acme-challenge
+getfacl --omit-header --absolute-names /var/lib/itso/suspended
+setfacl -m d:u:www-data:r-x /var/lib/itso/suspended
 lego --accept-tos --email=it@lehoa.vn --server=https://acme-v02.api.letsencrypt.org/directory --path=/etc/itso/acme/letsencrypt --http --http.webroot=/var/lib/itso/acme/webroot --domains=lehoa.vn --domains=www.lehoa.vn run

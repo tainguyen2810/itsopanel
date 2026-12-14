@@ -130,17 +130,17 @@ func TestPHPPoolGolden(t *testing.T) {
 	e.site("lehoa", 20001, "lehoa.vn")
 	e.h.OK(contracts.OpFsSiteLayoutEnsure, map[string]any{"account": ct.Acct("lehoa", 20001), "site_dir": "shop.lehoa.vn"})
 	d := e.step("php.pool.apply", contracts.OpPHPPoolApply, poolParams("lehoa", 20001, wsA, "lehoa.vn"), true)
-	if d["socket"] != "/run/itso/php/lehoa-01938a06.sock" || d["unit"] != "itso-php@8.3-lehoa.service" || d["changed"] != true || d["reloaded"] != true {
+	if d["socket"] != "/run/itso/php/lehoa-06000002.sock" || d["unit"] != "itso-php@8.3-lehoa.service" || d["changed"] != true || d["reloaded"] != true {
 		t.Fatal(d)
 	}
-	golden(t, "php-pool.conf", e.file("/etc/itso/php/8.3/lehoa/pool.d/01938a06.conf"))
+	golden(t, "php-pool.conf", e.file("/etc/itso/php/8.3/lehoa/pool.d/06000002.conf"))
 	golden(t, "php-fpm.conf", e.file("/etc/itso/php/8.3/lehoa/php-fpm.conf"))
 	golden(t, "itso-php-dropin.conf", e.file("/etc/systemd/system/itso-php@8.3-lehoa.service.d/10-itso.conf"))
 	if m := e.mode("/run/itso/php"); m&os.ModeSticky == 0 || m.Perm() != 0o733 {
 		t.Fatalf("/run/itso/php: %v", m)
 	}
-	// Pool thứ 2 cùng hex8 (website khác) → already_exists; pool website B (hex khác) → chỉ reload.
-	clash := poolParams("lehoa", 20001, "01938a06-9999-7000-8000-000006009999", "shop.lehoa.vn")
+	// Pool thứ 2 cùng 8 hex cuối (website khác) → already_exists; pool website B (hex khác) → chỉ reload.
+	clash := poolParams("lehoa", 20001, "02938a06-9999-7000-8000-000006000002", "shop.lehoa.vn")
 	e.h.Fail(contracts.OpPHPPoolApply, clash, "already_exists")
 	pb := poolParams("lehoa", 20001, "02938a06-0003-7000-8000-000006000003", "shop.lehoa.vn")
 	e.fake.Reset()
@@ -149,13 +149,13 @@ func TestPHPPoolGolden(t *testing.T) {
 		t.Fatal(w)
 	}
 	// php-fpm -t lỗi khi sửa → bản cũ được khôi phục.
-	old := e.file("/etc/itso/php/8.3/lehoa/pool.d/01938a06.conf")
-	e.fail["[uid=20001] php-fpm8.3 -t"] = platform.Result{ExitCode: 78, Stderr: []byte("ERROR: [pool lehoa-01938a06] invalid value")}
+	old := e.file("/etc/itso/php/8.3/lehoa/pool.d/06000002.conf")
+	e.fail["[uid=20001] php-fpm8.3 -t"] = platform.Result{ExitCode: 78, Stderr: []byte("ERROR: [pool lehoa-06000002] invalid value")}
 	changed := poolParams("lehoa", 20001, wsA, "lehoa.vn")
 	changed["pm_max_children"] = 12
 	e.fake.Reset()
 	r := e.h.Fail(contracts.OpPHPPoolApply, changed, "config_test_failed")
-	if !strings.Contains(r.Error.Message, "invalid value") || e.file("/etc/itso/php/8.3/lehoa/pool.d/01938a06.conf") != old {
+	if !strings.Contains(r.Error.Message, "invalid value") || e.file("/etc/itso/php/8.3/lehoa/pool.d/06000002.conf") != old {
 		t.Fatal(r.Error, "bản cũ phải được khôi phục")
 	}
 	if strings.Contains(strings.Join(e.writes(), "\n"), "systemctl reload") {
@@ -243,7 +243,7 @@ func TestVhostGolden(t *testing.T) {
 	// php vhost khi chưa có pool → precondition_failed; php_socket lệch → invalid_params.
 	e.h.Fail(contracts.OpNginxVhostApply, vhostParams("lehoa", 20001, wsB, "lehoa.vn", "php", "b.lehoa.vn"), "precondition_failed")
 	sock := vhostParams("lehoa", 20001, wsA, "lehoa.vn", "php", "lehoa.vn")
-	sock["php_socket"] = "/run/itso/php/khac-01938a06.sock"
+	sock["php_socket"] = "/run/itso/php/khac-06000002.sock"
 	e.h.Fail(contracts.OpNginxVhostApply, sock, "invalid_params")
 	tmp := vhostParams("lehoa", 20001, wsA, "lehoa.vn", "static", "lehoa.vn")
 	tmp["document_root"] = "tmp"

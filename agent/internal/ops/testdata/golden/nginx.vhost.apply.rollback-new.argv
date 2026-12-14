@@ -1,1 +1,7 @@
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot/.well-known
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot/.well-known/acme-challenge
+getfacl --omit-header --absolute-names /var/lib/itso/suspended
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot/.well-known/acme-challenge
+getfacl --omit-header --absolute-names /var/lib/itso/suspended
 nginx -t -q
