@@ -33,7 +33,7 @@ class SoftwareCatalogSeeder extends Seeder
         'postgresql' => ['PostgreSQL 16', 'database', '16', 'ubuntu', 'postgresql', false, [], [], ['postgresql']],
         'pure-ftpd' => ['Pure-FTPd (FTPS)', 'tools', '1.0.50', 'ubuntu', 'pure-ftpd', false, [], [], ['pure-ftpd']],
         'fail2ban' => ['Fail2ban', 'security', '1.0.2', 'ubuntu', 'fail2ban', true, [], [], ['fail2ban']],
-        'clamav' => ['ClamAV', 'security', '1.0.8', 'ubuntu', 'clamav-daemon', false, [], [], ['clamav', 'clamav-daemon', 'clamav-freshclam']],
+        'clamav' => ['ClamAV', 'security', '1.0.8', 'ubuntu', 'clamav-daemon', false, [], [], ['clamav', 'clamav-daemon', 'clamav-freshclam', 'clamdscan']],
         'yara' => ['YARA', 'security', '4.5.0', 'ubuntu', null, false, [], [], ['yara']],
         'modsecurity' => ['ModSecurity + CRS', 'security', '3.0.12', 'ubuntu', null, false, [], [], ['libnginx-mod-http-modsecurity', 'modsecurity-crs']],
         'php8.1' => ['PHP 8.1 (FPM)', 'php', '8.1.31', 'ppa-ondrej-php', null, false, [], [], ['php8.1-fpm', 'php8.1-cli', 'php8.1-common']],
