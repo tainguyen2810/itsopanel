@@ -22,7 +22,9 @@ ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes
 ProtectClock=yes
-RestrictSUIDSGID=yes
+# Không RestrictSUIDSGID: nó trả ENOSYS cho MỌI openat2 (seccomp không đọc được cờ trong struct open_how), mà File
+# Manager (fsx, helper thừa hưởng sandbox này) resolve mọi đường dẫn bằng openat2 RESOLVE_BENEATH. Op của agent không
+# tạo file setuid/setgid; FIM (fim.check) báo setuid mới.
 RestrictNamespaces=yes
 RestrictRealtime=yes
 LockPersonality=yes

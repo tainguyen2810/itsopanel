@@ -154,6 +154,17 @@ func (c *capped) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// outsideSandbox: lệnh chạy script của gói (postinst) nên không được thừa hưởng sandbox của itso-agent.service
+// (RestrictSUIDSGID chặn chmod u+s và openat2, ProtectKernelTunables chặn sysctl…): mariadb-server, pure-ftpd… cài lỗi.
+// Chạy qua systemd-run thành unit tạm thời ngoài sandbox, vẫn đợi xong và lấy stdout/stderr, exit code như cũ.
+var outsideSandbox = map[string]bool{"apt-get": true}
+
+func outsideArgs(path string, args []string) []string {
+	a := []string{"--quiet", "--wait", "--pipe", "--collect", "--service-type=exec", "--slice=itso-maint.slice",
+		"--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=LANG=C.UTF-8", "--setenv=LC_ALL=C.UTF-8", "--", path}
+	return append(a, args...)
+}
+
 // ExecRunner chạy lệnh thật (máy Ubuntu 24.04).
 type ExecRunner struct{}
 
@@ -164,6 +175,9 @@ func (ExecRunner) Run(ctx context.Context, c Cmd) (Result, error) {
 		return Result{ExitCode: -1}, err
 	}
 	cmd := exec.CommandContext(ctx, path, c.Args...)
+	if outsideSandbox[c.Bin] && c.As == nil && os.Geteuid() == 0 {
+		cmd = exec.CommandContext(ctx, Bins["systemd-run"], outsideArgs(path, c.Args)...)
+	}
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "DEBIAN_FRONTEND=noninteractive"}
 	cmd.Env = append(cmd.Env, c.Env...)
 	cmd.Dir = "/"
