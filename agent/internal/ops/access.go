@@ -380,6 +380,9 @@ func (d *Deps) ftpUserEnsure(ctx context.Context, env *envelope.Envelope) (map[s
 	if err != nil {
 		return nil, err
 	}
+	if err := d.ensurePureFTPd(ctx); err != nil {
+		return nil, err
+	}
 	root := string(p.RootPath)
 	dir := homeOf(p.Account.Username)
 	if root != "." {
