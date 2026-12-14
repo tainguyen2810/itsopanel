@@ -222,7 +222,7 @@ if [ -n "$REST_BIN" ]; then
   if ok "$ri" && ok "$b3" && ! ok "$fg" && [ "$n3a" = "$n3b" ] && [ "$n3a" != "?" ]; then
     row B3 "rest-server --append-only" "backup ok; forget bằng credential panel bị từ chối; snapshot còn" PASS "test.append_only=$(data "$dt" '["append_only"]'); forget → $(code "$fg"); snapshot $n3a → $n3b"
   else
-    row B3 "rest-server append-only" "forget thất bại" FAIL "test=$(code "$dt") init=$(code "$ri") run=$(code "$b3") forget=$(code "$fg") snap $n3a/$n3b $(ok "$b3" || err "$b3")"
+    row B3 "rest-server append-only" "forget thất bại" FAIL "test=$(code "$dt") init=$(code "$ri") run=$(code "$b3") forget=$(code "$fg") snap $n3a/$n3b $(ok "$ri" || err "$ri") $(ok "$b3" || err "$b3")"
   fi
 else
   row B3 "rest-server append-only" "forget thất bại" SKIP "không cài được rest-server (apt rest-server / restic-rest-server); cài tay bản phát hành rồi chạy lại"

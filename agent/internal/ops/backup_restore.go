@@ -320,6 +320,15 @@ func (d *Deps) restoreWebsite(ctx context.Context, r *resticRun, a *contracts.Ac
 	if _, err := d.callFS(ctx, fsReq{acct: *a, op: op, params: params}); err != nil {
 		return err
 	}
+	// Cây site giải từ tar không mang ACL của nginx (www-data đi qua thư mục site, đọc public/): thiếu thì website trả
+	// 404 sau khi khôi phục. Áp lại bố cục như fs.site_layout.ensure.
+	usr, err := d.lookupAccount(*a)
+	if err != nil {
+		return err
+	}
+	if _, err := d.ensureSiteLayout(ctx, *a, usr, site); err != nil {
+		return err
+	}
 	res.RestoredPaths = append(res.RestoredPaths, contracts.RelPath(cur))
 	return nil
 }
