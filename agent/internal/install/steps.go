@@ -293,13 +293,24 @@ func stepRelease(_ context.Context, e *Env, _ Options, r *Release) error {
 	if err := e.activate(r.Manifest.Version); err != nil {
 		return err
 	}
-	// CLI trên PATH (runbook và tests/vm gọi `itso …`): wrapper gọi qua current nên update/rollback tự theo
-	// (SwapSymlink chỉ nhận đích tương đối không có "..").
+	// CLI trên PATH (runbook và tests/vm gọi `itso …`): symlink tuyệt đối qua current nên update/rollback tự theo.
+	// SwapSymlink chỉ nhận đích tương đối không có ".." nên tạo trực tiếp (đích cố định, không lấy từ input).
 	if err := e.FS.MkdirAll(dirOf(CLILink)); err != nil {
 		return err
 	}
-	_, err := e.FS.WriteAtomic(CLILink, []byte("#!/bin/sh\nexec "+CurrentLink+"/bin/itso \"$@\"\n"), 0o755, platform.Owner{})
-	return err
+	p, err := e.FS.Path(CLILink)
+	if err != nil {
+		return err
+	}
+	if cur, _ := os.Readlink(p); cur == CurrentLink+"/bin/itso" {
+		return nil
+	}
+	tmp := p + ".itso-new"
+	_ = os.Remove(tmp)
+	if err := os.Symlink(CurrentLink+"/bin/itso", tmp); err != nil {
+		return err
+	}
+	return os.Rename(tmp, p)
 }
 
 func (e *Env) randomString(n int, alphabet string) (string, error) {
