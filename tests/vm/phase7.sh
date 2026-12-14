@@ -142,7 +142,7 @@ ip link del itsof2b 2>/dev/null
 
 # ---------------------------------------------------------------- S3 WAF chặn payload OWASP
 SITE=$(uuid)
-DOM=waf.vm7.itso.test
+DOM=waf.vm7.vmtest.example.com
 agent fs.site_layout.ensure "{\"account\":$AJ,\"site_dir\":\"$DOM\"}" >/dev/null
 echo "ok" >"/home/$A/sites/$DOM/public/index.html"
 chown "$A:$A" "/home/$A/sites/$DOM/public/index.html"

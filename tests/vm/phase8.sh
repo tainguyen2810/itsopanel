@@ -46,7 +46,7 @@ LIMITS='{"disk_mb":3000,"inode_limit":50000,"cpu_percent":100,"ram_mb":512,"task
 VERSION="0.1.0-alpha"
 SRV=$(cat /etc/itso/server-uuid 2>/dev/null || uuid)
 A=itsoh; AU=20401; AJ=$(acct $A $AU); AUUID=$(uuid)
-SITE=$(uuid); DOM=bk.vm8.itso.test
+SITE=$(uuid); DOM=bk.vm8.vmtest.example.com
 SITE_ROOT="/home/$A/sites/$DOM"
 DB="${A}_bk"
 REST_PORT=18000
@@ -199,10 +199,10 @@ fi
 RR=""
 if [ -n "$REST_BIN" ]; then
   install -d -m 0700 "$REST_DIR" "$REST_DIR/tls"
-  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj "/CN=rest.vm8.itso.test" \
-    -addext "subjectAltName=DNS:rest.vm8.itso.test" -keyout "$REST_DIR/tls/key.pem" -out "$REST_DIR/tls/cert.pem" 2>/dev/null
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj "/CN=rest.vm8.vmtest.example.com" \
+    -addext "subjectAltName=DNS:rest.vm8.vmtest.example.com" -keyout "$REST_DIR/tls/key.pem" -out "$REST_DIR/tls/cert.pem" 2>/dev/null
   cp "$REST_DIR/tls/cert.pem" /usr/local/share/ca-certificates/itso-vm8-rest.crt && update-ca-certificates >/dev/null 2>&1
-  grep -q rest.vm8.itso.test /etc/hosts || echo "127.0.0.1 rest.vm8.itso.test" >>/etc/hosts
+  grep -q rest.vm8.vmtest.example.com /etc/hosts || echo "127.0.0.1 rest.vm8.vmtest.example.com" >>/etc/hosts
   RPW=$(pw)
   htpasswd -B -b -c "$REST_DIR/.htpasswd" "$REST_USER" "$RPW" >/dev/null 2>&1
   "$REST_BIN" --path "$REST_DIR/data" --listen "127.0.0.1:$REST_PORT" --append-only --private-repos \
@@ -210,7 +210,7 @@ if [ -n "$REST_BIN" ]; then
     >/var/log/itso-vm8-rest.log 2>&1 &
   REST_PID=$!
   sleep 2
-  RDEST="{\"type\":\"rest\",\"destination_uuid\":\"$(uuid)\",\"url\":\"https://rest.vm8.itso.test:$REST_PORT/$REST_USER\",\"user\":\"$REST_USER\",\"password\":\"$RPW\"}"
+  RDEST="{\"type\":\"rest\",\"destination_uuid\":\"$(uuid)\",\"url\":\"https://rest.vm8.vmtest.example.com:$REST_PORT/$REST_USER\",\"user\":\"$REST_USER\",\"password\":\"$RPW\"}"
   dt=$(agent backup.destination.test "{\"destination\":$RDEST}")
   RR=$(repo_json "$(uuid)" "itso/$SRV/acct-$AUUID" "$RDEST" "$(pw)")
   ri=$(agent backup.repo.init "{\"repo\":$RR}")

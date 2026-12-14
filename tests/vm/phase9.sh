@@ -201,8 +201,8 @@ if [ "$MODE" = panel-1 ]; then
   fi
   # Account WordPress thử trên n1: user portal + gói đầu tiên + website PHP + DB có user.
   n1=$(jget "$(server_of "$N1N")" 'd["uuid"]')
-  U="wp$(date +%H%M%S | cut -c1-6)"; DOM="$U.vm9.itso.test"
-  ow=$(api POST /users "{\"realm\":\"portal\",\"name\":\"VM9 $U\",\"email\":\"$U@vm9.itso.test\",\"role\":\"USER\",\"send_invite\":false}")
+  U="wp$(date +%H%M%S | cut -c1-6)"; DOM="$U.vm9.vmtest.example.com"
+  ow=$(api POST /users "{\"realm\":\"portal\",\"name\":\"VM9 $U\",\"email\":\"$U@vm9.vmtest.example.com\",\"role\":\"USER\",\"send_invite\":false}")
   owu=$(b "$ow" '["data"]["uuid"]')
   pk=$(b "$(api GET '/hosting-packages?per_page=10')" '["data"][0]["uuid"]')
   ac=$(api POST /hosting-accounts "{\"owner_user_uuid\":\"$owu\",\"package_uuid\":\"$pk\",\"server_uuid\":\"$n1\",\"username\":\"$U\",\"primary_domain\":null}")

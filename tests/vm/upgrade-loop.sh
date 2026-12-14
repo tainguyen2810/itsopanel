@@ -36,7 +36,7 @@ command -v itso >/dev/null && [ -S /run/itso/agent.sock ] || { echo "chưa cài 
 STEPS=(downloaded verified extracted migrated switched restarted)
 JOURNAL=/var/lib/itso/update.journal
 ST=/root/itso-vm-upgrade
-SITE=vm12.itso.test
+SITE=vm12.vmtest.example.com
 mkdir -p "$ST" && chmod 0700 "$ST"
 V1=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$REL/manifest.json")
 V2=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$REL2/manifest.json")

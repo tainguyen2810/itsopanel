@@ -114,7 +114,7 @@ mkdir -p "$ST" && chmod 0700 "$ST" && : >"$ST/state.env"
 ACC=$(jget "$(api GET '/hosting-accounts?per_page=100')" "next((a['uuid'] for a in d['body']['data'] if a['server']['uuid']=='$SRV' and a['status']=='active'), '')")
 if [ -z "$ACC" ]; then
   r=$(api GET '/hosting-packages?per_page=10'); pkg=$(b "$r" '["data"][0]["uuid"]')
-  r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm10\",\"primary_domain\":\"vm10.itso.test\",\"owner\":{\"name\":\"VM10\",\"email\":\"vm10@example.test\"}}")
+  r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm10\",\"primary_domain\":\"vm10.vmtest.example.com\",\"owner\":{\"name\":\"VM10\",\"email\":\"vm10@example.test\"}}")
   [ "$(job_wait "$r" 300)" = succeeded ] && ACC=$(res_uuid "$r")
 fi
 ACCN=$(jget "$(api GET "/hosting-accounts/$ACC")" 'd["body"]["data"]["username"]')
@@ -127,7 +127,7 @@ for v in 8.1 8.2 8.4; do
   [ "$(st "$r")" = 409 ] || { s=$(job_wait "$r" 900); [ "$s" = succeeded ] || v6+="php$v: $s; "; }
 done
 for v in 8.1 8.2 8.4; do
-  dom="php${v/./}.vm10.itso.test"
+  dom="php${v/./}.vm10.vmtest.example.com"
   r=$(api POST /websites "{\"hosting_account_uuid\":\"$ACC\",\"primary_domain\":\"$dom\",\"type\":\"php\",\"php_version\":\"$v\",\"ssl_mode\":\"none\"}")
   s=$(job_wait "$r" 300)
   [ "$s" = succeeded ] || { v6+="$dom: $s $(detail "$r"); "; continue; }
@@ -177,9 +177,9 @@ s=$(job_wait "$r" 600); P=$(res_uuid "$r"); save P "$P"
 port=$(b "$(api GET "/compose-projects/$P")" '["data"]["ports"][0]["host_port"]')
 bind=$(ss -Hltn "( sport = :${port:-0} )" | awk '{print $4}' | head -n1)
 SSL=none; [ "${ITSO_VM_ACME:-0}" = 1 ] && SSL=acme
-r2=$(api POST /websites "{\"hosting_account_uuid\":\"$ACC\",\"primary_domain\":\"docker.vm10.itso.test\",\"type\":\"docker\",\"ssl_mode\":\"$SSL\",\"docker_target\":{\"compose_project_uuid\":\"$P\",\"service\":\"web\"}}")
+r2=$(api POST /websites "{\"hosting_account_uuid\":\"$ACC\",\"primary_domain\":\"docker.vm10.vmtest.example.com\",\"type\":\"docker\",\"ssl_mode\":\"$SSL\",\"docker_target\":{\"compose_project_uuid\":\"$P\",\"service\":\"web\"}}")
 s2=$(job_wait "$r2" 600)
-hc=$(page_code docker.vm10.itso.test http 80)
+hc=$(page_code docker.vm10.vmtest.example.com http 80)
 if [ "$(st "$bad")" = 422 ] && [ "$s" = succeeded ] && [ "${port:-0}" -ge 20000 ] && [ "${port:-0}" -le 29999 ] \
   && [[ "$bind" == 127.0.0.1:* ]] && [ "$s2" = succeeded ] && [[ "$hc" =~ ^(200|301|302)$ ]]; then
   row V2 "compose thật → cổng → website Docker" "privileged 422; cổng 127.0.0.1:20000–29999; site trả nội dung" PASS "cổng $bind; HTTP $hc; SSL $SSL"
@@ -239,7 +239,7 @@ v5=""
 for k in wp-cli mariadb; do
   r=$(api POST "/servers/$SRV/software/$k:install"); [ "$(st "$r")" = 409 ] || [ "$(job_wait "$r" 900)" = succeeded ] || v5+="$k; "
 done
-dom=wp.vm10.itso.test
+dom=wp.vm10.vmtest.example.com
 r=$(api POST /websites "{\"hosting_account_uuid\":\"$ACC\",\"primary_domain\":\"$dom\",\"type\":\"php\",\"php_version\":\"8.3\",\"ssl_mode\":\"none\"}")
 [ "$(job_wait "$r" 300)" = succeeded ] || v5+="website $(detail "$r"); "
 W=$(res_uuid "$r")
