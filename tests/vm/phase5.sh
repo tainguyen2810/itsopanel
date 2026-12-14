@@ -140,8 +140,13 @@ if [ -s /etc/itso/acme/pebble-ca.pem ] && curl -fsS --cacert /etc/itso/acme/pebb
     fp() { openssl x509 -in "/etc/itso/certs/$CERT/fullchain.pem" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2 | cut -c1-23; }
     s1=$(fp)
     e=$(make_site 1 itsoc "$CERT")
-    issuer=$(echo | openssl s_client -connect 127.0.0.1:443 -servername site1.vm5.vmtest.example.com 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null)
-    https=$(curl -sk -o /dev/null -w '%{http_code}' --resolve site1.vm5.vmtest.example.com:443:127.0.0.1 https://site1.vm5.vmtest.example.com/)
+    # nginx reload xong khi worker cũ còn phục vụ vài trăm ms: worker cũ chỉ có server mặc định (ssl_reject_handshake) → thử lại.
+    for _ in $(seq 1 10); do
+      issuer=$(echo | openssl s_client -connect 127.0.0.1:443 -servername site1.vm5.vmtest.example.com 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null)
+      https=$(curl -sk -o /dev/null -w '%{http_code}' --resolve site1.vm5.vmtest.example.com:443:127.0.0.1 https://site1.vm5.vmtest.example.com/)
+      [ "$https" = 200 ] && break
+      sleep 1
+    done
     res=$(issue true)
     s2=$(fp)
     if [ -z "$e" ] && [[ "$issuer" == *ebble* ]] && [ "$https" = 200 ] && ok "$res" && [ "$s1" != "$s2" ]; then
