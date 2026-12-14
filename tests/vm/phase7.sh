@@ -20,7 +20,8 @@
 source "$(dirname "$0")/lib/common.sh"
 
 REPORT="${REPORT:-/root/itso-vm-phase7.md}"
-CLIENT_IP="${SSH_CLIENT%% *}"
+SSHC="${SSH_CLIENT:-}" # sudo không giữ SSH_CLIENT; common.sh bật set -u
+CLIENT_IP="${SSHC%% *}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --report) REPORT="$2"; shift 2 ;;
@@ -36,7 +37,7 @@ trap write_report EXIT
 LIMITS='{"disk_mb":3000,"inode_limit":50000,"cpu_percent":100,"ram_mb":512,"tasks_max":128,"io_weight":100,"io_read_bps":null,"io_write_bps":null}'
 ok() { [ "$(jget "$1" 'd["body"]["ok"]')" = True ]; }
 err() { jget "$1" 'd["body"]["error"]["code"] + ": " + d["body"]["error"]["message"][:160]'; }
-code() { jget "$1" 'd["body"].get("error",{}).get("code","ok")'; }
+code() { jget "$1" '(d["body"].get("error") or {}).get("code","ok")'; } # error: null khi ok
 data() { jget "$1" "d['body']['data']$2"; }
 uuid() { cat /proc/sys/kernel/random/uuid; }
 acct() { echo "{\"username\":\"$1\",\"uid\":$2}"; }
@@ -152,10 +153,14 @@ hit() { curl -s -o /dev/null -w '%{http_code}' -H "Host: $DOM" "http://127.0.0.1
 PAY=("/?id=1%27%20OR%201%3D1--" "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E" "/?f=..%2F..%2F..%2Fetc%2Fpasswd")
 cur=$(agent waf.events '{"cursor":null,"limit":1}')
 CUR=$(data "$cur" '["next_cursor"]')
+# waf.apply reload nginx; worker cũ còn phục vụ vài trăm ms với cấu hình trước → đợi hành vi đổi rồi mới đo.
+settle() { for _ in $(seq 1 20); do [ "$(hit "${PAY[0]}")" = "$1" ] && return; sleep 0.5; done; }
 w_on=$(waf On)
+settle 403
 on_codes=""; for p in "${PAY[@]}"; do on_codes+="$(hit "$p") "; done
 clean_on=$(hit /)
 w_det=$(waf DetectionOnly)
+settle 200
 det_codes=""; for p in "${PAY[@]}"; do det_codes+="$(hit "$p") "; done
 sleep 2
 ev=$(agent waf.events "{\"cursor\":\"$CUR\",\"limit\":100}")
@@ -173,6 +178,9 @@ mkdir -p "/home/$A/sites/$DOM/public/up"
 printf '%s' "$EICAR" >"/home/$A/sites/$DOM/public/up/eicar.txt"
 for i in $(seq 1 3000); do head -c 2048 /dev/urandom >"/home/$A/sites/$DOM/public/up/f$i.bin"; done
 chown -R "$A:$A" "/home/$A/sites/$DOM/public/up"
+# clamd chỉ khởi động được khi freshclam đã tải xong CSDL (vài phút sau khi cài recipe clamav).
+for _ in $(seq 1 60); do ls /var/lib/clamav/main.c[vl]d >/dev/null 2>&1 && break; sleep 5; done
+for _ in $(seq 1 12); do systemctl start clamav-daemon 2>/dev/null; sleep 5; [ -S /run/clamav/clamd.ctl ] && break; done
 SC=$(uuid)
 load0=$(cut -d' ' -f1 /proc/loadavg)
 agent malware.scan "{\"account\":$AJ,\"scan_uuid\":\"$SC\",\"target\":\"sites/$DOM\",\"engines\":[\"clamav\",\"yara\"],\"max_file_mb\":25}" >/tmp/itso-scan.json &
@@ -246,6 +254,8 @@ if ok "$on"; then
   out=$(setpriv --reuid=itso-gw --regid="$(id -g itso-gw)" --init-groups python3 "$VM_DIR/lib/term_client.py" "$(data "$on" '["ticket"]')" \
     'id -u' 'echo ITSO-ROOT-MARK' 2>&1)
 fi
+# bash tương tác in chuỗi bracketed-paste (ESC[?2004l) + CR trước kết quả: bỏ mã ANSI, CR → LF rồi mới so dòng "0".
+uid_out=$(printf '%s' "$out" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/\x1b\][^\a]*\a//g' | tr '\r' '\n')
 rec="/var/lib/itso/recordings/$R2.cast"
 rmode=$(stat -c '%a %U' "$rec" 2>/dev/null)
 rmark=$(grep -c ITSO-ROOT-MARK "$rec" 2>/dev/null)
@@ -253,7 +263,7 @@ rr=$(agent pty.recording.read "{\"session_uuid\":\"$R2\",\"offset\":0,\"max_byte
 itso policy set terminal.root off >/dev/null 2>&1
 systemctl restart itso-agent && wait_agent
 off2=$(agent pty.open.root "{\"session_uuid\":\"$(uuid)\",\"cols\":100,\"rows\":30,\"idle_timeout_sec\":900}")
-if [ "$(data "$pol0" '["root_enabled"]')" = False ] && [ "$(code "$off")" = op_disabled ] && ok "$on" && [[ "$out" == *$'\n0'* || "$out" == "0"* ]] \
+if [ "$(data "$pol0" '["root_enabled"]')" = False ] && [ "$(code "$off")" = op_disabled ] && ok "$on" && grep -qx 0 <<<"$uid_out" \
   && [ "$rmode" = "600 root" ] && [ "${rmark:-0}" -ge 1 ] && ok "$rr" && [ "$(code "$off2")" = op_disabled ]; then
   row S7 "Terminal root theo policy" "tắt → op_disabled; bật → uid 0, bản ghi 0600 root; tắt lại → op_disabled" PASS "bản ghi $rmode, $(stat -c %s "$rec") byte, đọc lại $(jget "$rr" "len(d['body']['data']['events'])") sự kiện"
 else
