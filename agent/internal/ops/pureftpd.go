@@ -24,6 +24,7 @@ const (
 	pureConfDir = "/etc/pure-ftpd/conf"
 	pureAuthDir = "/etc/pure-ftpd/auth"
 	pureDBPath  = "/etc/pure-ftpd/pureftpd.pdb"
+	purePasswd  = "/etc/pure-ftpd/pureftpd.passwd"
 	// PureFTPdCert là file PEM (khóa + chứng chỉ) mà gói Debian/Ubuntu đọc khi TLS bật.
 	PureFTPdCert = "/etc/ssl/private/pure-ftpd.pem"
 )
@@ -65,6 +66,18 @@ func (d *Deps) ensurePureFTPd(ctx context.Context) error {
 		_ = os.Remove(link)
 		if err := os.Symlink("../conf/PureDB", link); err != nil {
 			return opErr(err)
+		}
+		changed = true
+	}
+	// Wrapper Debian từ chối khởi động khi conf/PureDB trỏ tới file .pdb chưa có (trước user FTP đầu tiên).
+	if !d.FS.Exists(pureDBPath) {
+		if !d.FS.Exists(purePasswd) {
+			if _, err := d.FS.WriteAtomic(purePasswd, nil, 0o600, platform.Owner{}); err != nil {
+				return opErr(err)
+			}
+		}
+		if _, err := d.must(ctx, "dependency_unavailable", "pure-pw", "mkdb"); err != nil {
+			return err
 		}
 		changed = true
 	}

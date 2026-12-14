@@ -63,7 +63,19 @@ def main() -> int:
     buf = bytearray()
     s.sendall(frame(1, json.dumps({"cols": 120, "rows": 40}).encode()))
     reason = None
-    for cmd in a.commands + ["exit"]:
+    # Đợi shell in dấu nhắc đầu tiên (bash -l chạy /etc/profile mất vài giây ở lần đầu): gõ trước khi shell sẵn sàng
+    # thì pty có thể nuốt mất, phiên chỉ thấy tiếng vọng mà không có output.
+    deadline = time.time() + 20
+    while time.time() < deadline and not reason:
+        got = read_frames(s, buf, time.time() + 1)
+        for t, p in got:
+            if t == 0:
+                sys.stdout.write(p.decode(errors="replace"))
+            elif t == 2:
+                reason = json.loads(p or b"{}").get("reason")
+        if any(t == 0 for t, _ in got):
+            break
+    for cmd in ([] if reason else a.commands + ["exit"]):
         s.sendall(frame(0, (cmd + "\n").encode()))
         for t, p in read_frames(s, buf, time.time() + 3):
             if t == 0:
