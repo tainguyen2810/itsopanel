@@ -44,6 +44,7 @@ var Bins = map[string]string{
 	"psql":             "/usr/bin/psql",
 	"pg_restore":       "/usr/bin/pg_restore",
 	"frankenphp":       "/opt/itso/current/bin/frankenphp",
+	"mount":            "/usr/bin/mount", // chỉ installer: remount /proc hidepid (install/proc.go)
 	// Website (Phase 5, D-67…D-69). Chỉ PHP 8.3 (kho Ubuntu 24.04).
 	"nginx":      "/usr/sbin/nginx",
 	"php-fpm8.3": "/usr/sbin/php-fpm8.3",

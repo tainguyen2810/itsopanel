@@ -202,7 +202,7 @@ func stepUsers(ctx context.Context, e *Env, _ Options, _ *Release) error {
 			}
 		}
 	}
-	return nil
+	return e.ensureHidePID(ctx)
 }
 
 func (e *Env) inGroup(user, group string) bool {

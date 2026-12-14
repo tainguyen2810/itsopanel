@@ -194,7 +194,7 @@ func stepNodeUsers(ctx context.Context, e *Env, _ Options, _ *Release) error {
 			}
 		}
 	}
-	return nil
+	return e.ensureHidePID(ctx)
 }
 
 // nodePackages: node chỉ cần công cụ cho agent; nginx/PHP/DB/restic cài qua op software.* theo role tag.
