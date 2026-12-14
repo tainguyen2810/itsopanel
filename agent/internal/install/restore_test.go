@@ -66,7 +66,7 @@ func TestPanelRestoreApply(t *testing.T) {
 		t.Fatal(err, r.out.String())
 	}
 	w = strings.Join(r.writes(), "\n")
-	order := []string{"[uid=110] pg_dump --cluster 16/itso -Fc -f /var/backups/itso/pre-restore/", "artisan down", "systemctl stop itso.target",
+	order := []string{"[uid=110] pg_dump --cluster 16/itso -Fc -f ", "artisan down", "systemctl stop itso.target",
 		"[uid=110] pg_restore --cluster 16/itso --clean --if-exists --single-transaction --no-owner --role=itso --exit-on-error -d itso",
 		"artisan migrate --force", "systemctl start itso.target", "artisan itso:reconcile", "artisan itso:dr-restore --start", "artisan up"}
 	at := 0

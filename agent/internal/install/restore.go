@@ -75,7 +75,7 @@ func (e *Env) PanelRestoreApply(ctx context.Context, dir string) (err error) {
 	if err := e.FS.MkdirAll(bdir); err != nil {
 		return err
 	}
-	if _, err := e.run(ctx, platform.Cmd{Bin: "pg_dump", Args: []string{"--cluster", "16/itso", "-Fc", "-f", bdir + "/itso.dump", "itso"}, As: pg}); err != nil {
+	if err := e.pgDumpTo(ctx, pg, bdir+"/itso.dump"); err != nil {
 		return fmt.Errorf("sao lưu DB hiện tại: %w", err)
 	}
 	if err := e.copyTree(EtcDir, bdir+"/etc"); err != nil {

@@ -32,6 +32,7 @@ const (
 	VarDir      = "/var/lib/itso"
 	LogDir      = "/var/log/itso"
 	BackupDir   = "/var/backups/itso"
+	PGDumpDir   = "/var/backups/itso/db"
 	StateFile   = "/var/lib/itso/install-state.json"
 	SetupFile   = "/var/lib/itso/setup-code.json"
 	PanelFile   = "/etc/itso/panel.json"

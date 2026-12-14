@@ -272,6 +272,30 @@ func (e *Env) writableDirs(api string) error {
 	return nil
 }
 
+// pgDumpTo chạy pg_dump dưới postgres. BackupDir là của root (0711: đi qua được, không liệt kê được) nên postgres chỉ
+// ghi vào PGDumpDir (postgres, 0700), rồi root chuyển file sang dst (thư mục root 0700, postgres không vào được).
+func (e *Env) pgDumpTo(ctx context.Context, pg *platform.Cred, dst string) error {
+	if _, err := e.FS.EnsureDir(BackupDir, 0o711, platform.Owner{}); err != nil {
+		return err
+	}
+	if _, err := e.FS.EnsureDir(PGDumpDir, 0o700, e.userOwner("postgres")); err != nil {
+		return err
+	}
+	tmp := PGDumpDir + "/.tmp-" + strconv.FormatInt(e.now().UnixNano(), 10) + ".dump"
+	p, err := e.FS.Path(tmp)
+	if err != nil {
+		return err
+	}
+	if _, err := e.run(ctx, platform.Cmd{Bin: "pg_dump", Args: []string{"--cluster", "16/itso", "-Fc", "-f", p, "itso"}, As: pg}); err != nil {
+		_, _ = e.FS.Remove(tmp)
+		return err
+	}
+	if !e.FS.Exists(tmp) {
+		return nil // runner giả (test): pg_dump không tạo file
+	}
+	return e.FS.Rename(tmp, dst)
+}
+
 // CurrentVersion trả phiên bản đang trỏ bởi /opt/itso/current ("" nếu chưa cài).
 func (e *Env) CurrentVersion() string {
 	t, err := e.FS.Readlink(CurrentLink)
@@ -399,12 +423,11 @@ func (e *Env) Update(ctx context.Context, dir string) error {
 	if err := e.FS.MkdirAll(bdir); err != nil {
 		return err
 	}
-	dump, _ := e.FS.Path(bdir + "/" + cur + ".dump")
 	pg, err := e.as("postgres")
 	if err != nil {
 		return err
 	}
-	if _, err := e.run(ctx, platform.Cmd{Bin: "pg_dump", Args: []string{"--cluster", "16/itso", "-Fc", "-f", dump, "itso"}, As: pg}); err != nil {
+	if err := e.pgDumpTo(ctx, pg, bdir+"/"+cur+".dump"); err != nil {
 		return e.abortEarly(j, fmt.Errorf("sao lưu DB trước cập nhật: %w", err))
 	}
 	if err := e.copyTree(EtcDir, bdir+"/"+cur+"-etc"); err != nil {

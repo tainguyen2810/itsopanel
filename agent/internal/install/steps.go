@@ -220,7 +220,13 @@ func (e *Env) inGroup(user, group string) bool {
 }
 
 func stepPackages(ctx context.Context, e *Env, o Options, _ *Release) error {
-	return e.aptEnsure(ctx, o, basePackages)
+	if err := e.aptEnsure(ctx, o, basePackages); err != nil {
+		return err
+	}
+	// Gói redis-server tự bật redis-server.service: TCP 127.0.0.1:6379 KHÔNG mật khẩu, mọi account hosting kết nối
+	// được. Panel chỉ dùng itso-redis (socket Unix + mật khẩu) nên tắt hẳn bản mặc định.
+	_ = e.try(ctx, "systemctl", "disable", "--now", "redis-server.service")
+	return nil
 }
 
 // OfflineAptList: danh sách nguồn apt riêng do install.sh --offline ghi (không nằm trong sources.list.d nên không đổi
@@ -272,7 +278,7 @@ func stepRelease(_ context.Context, e *Env, _ Options, r *Release) error {
 		// /etc/itso 0751: itso-redis (redis.conf) và itso-relay (relay/) phải đi qua được; không liệt kê được,
 		// từng file tự giữ quyền (itso.env, agent.key 0640 root:itso). /var/log/itso: itso-web ghi web-access.log.
 		{EtcDir, 0o751, e.rootGroup("itso")}, {VarDir, 0o750, e.rootGroup("itso")}, {LogDir, 0o770, e.rootGroup("itso")},
-		{BackupDir, 0o700, platform.Owner{}},
+		{BackupDir, 0o711, platform.Owner{}}, // pg_dump (postgres) đi qua tới PGDumpDir, xem pgDumpTo
 		// Phase 6: chunk upload do panel (itso) ghi, agent (root) đọc khi commit; cron/SSH key do agent quản lý.
 		{VarDir + "/uploads", 0o700, e.userOwner("itso")},
 		{"/etc/itso-cron", 0o755, platform.Owner{}}, {"/etc/ssh/itso_authorized_keys", 0o755, platform.Owner{}},
@@ -377,7 +383,7 @@ func stepSecrets(_ context.Context, e *Env, o Options, _ *Release) error {
 			"# Sinh bởi itso install. Không commit, không chia sẻ.",
 			"APP_ENV=production", "APP_DEBUG=false", "APP_KEY=base64:" + k,
 			"DB_CONNECTION=pgsql", "DB_HOST=/var/run/postgresql", "DB_PORT=" + strconv.Itoa(PGPort), "DB_DATABASE=itso", "DB_USERNAME=itso",
-			"REDIS_CLIENT=phpredis", "REDIS_SCHEME=unix", "REDIS_PATH=/run/itso-redis/redis.sock", "REDIS_PASSWORD=" + redisPass,
+			"REDIS_CLIENT=phpredis", "REDIS_HOST=/run/itso-redis/redis.sock", "REDIS_PORT=0", "REDIS_PASSWORD=" + redisPass,
 			"QUEUE_CONNECTION=redis", "CACHE_STORE=redis", "SESSION_DRIVER=redis",
 			"ITSO_PANEL_PORT=" + strconv.Itoa(p.Port), "ITSO_ENTRANCE=" + p.Entrance,
 			"ITSO_AGENT_SOCKET=" + AgentSocket, "ITSO_AGENT_KEY_FILE=" + AgentKey, "ITSO_SETUP_CODE_FILE=" + SetupFile,
