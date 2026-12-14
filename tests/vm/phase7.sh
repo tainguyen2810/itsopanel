@@ -231,7 +231,7 @@ rm -f /usr/local/bin/itso-vm-fim2 /usr/local/bin/itso-vm-suid /etc/ssh/sshd_conf
 agent fim.baseline '{}' >/dev/null
 
 # ---------------------------------------------------------------- S6 điểm mặc định sau cài
-ART="frankenphp php-cli /opt/itso/current/api/artisan"
+ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
 au=$(setpriv --reuid=itso --regid="$(id -g itso)" --init-groups $ART itso:security-audit --no-interaction 2>&1 | tail -n2)
 score=$(sudo -u postgres psql -d itso -tAc "select min(score) from security_settings" 2>/dev/null | tr -d ' ')
 if [ -n "$score" ] && [ "$score" -ge 80 ] 2>/dev/null; then
