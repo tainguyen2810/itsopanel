@@ -35,7 +35,7 @@ trap write_report EXIT
 LIMITS='{"disk_mb":3000,"inode_limit":50000,"cpu_percent":100,"ram_mb":512,"tasks_max":128,"io_weight":100,"io_read_bps":null,"io_write_bps":null}'
 ok() { [ "$(jget "$1" 'd["body"]["ok"]')" = True ]; }
 err() { jget "$1" 'd["body"]["error"]["code"] + ": " + d["body"]["error"]["message"][:160]'; }
-code() { jget "$1" 'd["body"].get("error",{}).get("code","ok")'; }
+code() { jget "$1" '(d["body"].get("error") or {}).get("code","ok")'; } # error: null khi ok
 data() { jget "$1" "d['body']['data']$2"; }
 acct() { echo "{\"username\":\"$1\",\"uid\":$2}"; }
 b64() { printf '%s' "$1" | base64 -w0; }

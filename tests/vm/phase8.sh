@@ -36,7 +36,7 @@ trap 'cleanup; write_report' EXIT
 
 ok() { [ "$(jget "$1" 'd["body"]["ok"]')" = True ]; }
 err() { jget "$1" 'd["body"]["error"]["code"] + ": " + d["body"]["error"]["message"][:160]'; }
-code() { jget "$1" 'd["body"].get("error",{}).get("code","ok")'; }
+code() { jget "$1" '(d["body"].get("error") or {}).get("code","ok")'; } # error: null khi ok
 data() { jget "$1" "d['body']['data']$2"; }
 uuid() { cat /proc/sys/kernel/random/uuid; }
 pw() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-32; }
