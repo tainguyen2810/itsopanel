@@ -54,7 +54,7 @@ fi
 [ -S /run/itso/agent.sock ] || { echo "chưa có itso-agent (chạy run-all.sh --no-uninstall trước)" >&2; exit 2; }
 trap 'write_report' EXIT
 
-ART="frankenphp php-cli /opt/itso/current/api/artisan"
+ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
 LIB=/tmp/itso-vm10-panel_api.php
 as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups "$@"; }
 artisan() { as_itso $ART "$@" --no-interaction 2>&1; }

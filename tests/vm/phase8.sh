@@ -118,7 +118,7 @@ if [ "$MODE" = dr-target ]; then
   done
   want=$(cat /root/itso-dr-kit/accounts 2>/dev/null | tr -d ' ')
   have=$(sudo -u postgres psql -d itso -tAc "select count(*) from hosting_accounts where status in ('active','suspended')" 2>/dev/null | tr -d ' ')
-  ART="frankenphp php-cli /opt/itso/current/api/artisan"
+  ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
   dry=$(setpriv --reuid=itso --regid="$(id -g itso)" --init-groups $ART itso:dr-restore --dry-run --no-interaction 2>&1 | tail -n3)
   stat_ok=no; itso status >/dev/null 2>&1 && stat_ok=yes
   if ok "$pr" && [ "$st" = ok ] && [ -n "$want" ] && [ "$want" = "$have" ] && [ "$stat_ok" = yes ]; then

@@ -44,7 +44,7 @@ done
 [ "$(id -u)" = 0 ] || { echo "cần root (VM test)" >&2; exit 2; }
 trap 'cleanup; write_report' EXIT
 
-ART="frankenphp php-cli /opt/itso/current/api/artisan"
+ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
 LIB=/tmp/itso-vm9-panel_api.php
 NFT=no
 

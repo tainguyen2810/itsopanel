@@ -47,7 +47,7 @@ wait_healthy() { local i; for i in $(seq 1 "${1:-120}"); do healthy && return 0;
 trap 'kill "$PROBE" "$PPROBE" 2>/dev/null; write_report' EXIT
 
 # ------------------------------------------------------------ site account để đo gián đoạn
-ART="frankenphp php-cli /opt/itso/current/api/artisan"
+ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
 LIB=/tmp/itso-vm12-panel_api.php
 as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups "$@"; }
 api() {

@@ -185,7 +185,7 @@ fi
 # ------------------------------------------------------------ ghi kết quả vào panel (trước G8)
 if [ "$RECORD" = 1 ]; then
   for g in "${!VERDICT[@]}"; do
-    setpriv --reuid=itso --regid="$(id -g itso)" --init-groups frankenphp php-cli /opt/itso/current/api/artisan \
+    setpriv --reuid=itso --regid="$(id -g itso)" --init-groups /opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan \
       itso:gate-record "$g" "${VERDICT[$g]}" --note "tests/vm/gate.sh $(date -I)" --no-interaction >/dev/null 2>&1 || true
   done
 fi
