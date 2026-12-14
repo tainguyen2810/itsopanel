@@ -49,10 +49,15 @@ LDF="-s -w -X main.version=$VER -X main.releasePubKey=$PUB_B64"
 (cd agent && CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags "-s -w -X itso.local/agent/internal/ops.Version=$VER" -o "$STAGE/bin/itso-gateway" ./cmd/itso-gateway)
 (cd agent && CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags "-s -w -X itso.local/agent/internal/ops.Version=$VER" -o "$STAGE/bin/itso-relay" ./cmd/itso-relay)
 
+# bin/php: Laravel (schedule:run, queue) gọi `$PHP_BINARY artisan`; frankenphp cần lệnh con php-cli.
+printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/frankenphp" php-cli "$@"\n' > "$STAGE/bin/php"
+chmod 0755 "$STAGE/bin/php"
 cp -r packaging/systemd "$STAGE/packaging/systemd"
 cp packaging/Caddyfile "$STAGE/packaging/Caddyfile"
 mkdir -p "$STAGE/share" && cp -r packaging/share/yara "$STAGE/share/yara"
 echo "$VER" > "$STAGE/VERSION"
+# FrankenPHP (web + php-cli của panel) là binary tĩnh tải từ upstream: FRANKENPHP_BIN=<đường dẫn> để đóng gói.
+[ -n "${FRANKENPHP_BIN:-}" ] && install -m 0755 "$FRANKENPHP_BIN" "$STAGE/bin/frankenphp"
 MISSING=()
 [ -x "$STAGE/bin/frankenphp" ] || MISSING+=("frankenphp")
 (cd "$STAGE" && find . -name .git -prune -o -type f ! -name checksums.txt -print0 | sort -z | xargs -0 sha256sum > checksums.txt)

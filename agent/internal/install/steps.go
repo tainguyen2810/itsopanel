@@ -394,6 +394,8 @@ func stepSecrets(_ context.Context, e *Env, o Options, _ *Release) error {
 		return strings.Join(append([]string{
 			"# Sinh bởi itso install. Không commit, không chia sẻ.",
 			"APP_ENV=production", "APP_DEBUG=false", "APP_KEY=base64:" + k,
+			// Lệnh lịch (schedule:run) chạy `<PHP_BINARY> artisan …`; PHP_BINARY mặc định là frankenphp (cần `php-cli`).
+			"PHP_BINARY=" + CurrentLink + "/bin/php",
 			"DB_CONNECTION=pgsql", "DB_HOST=/var/run/postgresql", "DB_PORT=" + strconv.Itoa(PGPort), "DB_DATABASE=itso", "DB_USERNAME=itso",
 			"REDIS_CLIENT=phpredis", "REDIS_HOST=/run/itso-redis/redis.sock", "REDIS_PORT=0", "REDIS_PASSWORD=" + redisPass,
 			"QUEUE_CONNECTION=redis", "CACHE_STORE=redis", "SESSION_DRIVER=redis",

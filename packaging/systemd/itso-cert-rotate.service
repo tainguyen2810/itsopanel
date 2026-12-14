@@ -14,5 +14,5 @@ ExecStart=/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/opt/itso/current/api/storage /var/log/itso
+ReadWritePaths=/var/lib/itso/storage /var/log/itso
 PrivateTmp=yes

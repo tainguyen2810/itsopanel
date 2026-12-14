@@ -249,29 +249,47 @@ func (e *Env) extract(r *Release) (string, error) {
 	return dest, nil
 }
 
-// laravelWritable là các thư mục Laravel (uid itso) ghi trong bản phát hành: storage/ và bootstrap/cache
-// (ReadWritePaths của itso-web/itso-worker). Tarball không chứa storage/logs (git không giữ thư mục rỗng).
-var laravelWritable = []string{
-	"storage", "storage/app", "storage/app/private", "storage/app/public",
-	"storage/framework", "storage/framework/cache", "storage/framework/cache/data", "storage/framework/sessions",
-	"storage/framework/testing", "storage/framework/views", "storage/logs", "bootstrap/cache",
+// SharedStorage là storage/ của Laravel dùng chung mọi bản phát hành (api/storage của từng bản là symlink tới đây):
+// log, session file, cache view, và nhất là cờ bảo trì storage/framework/down. Storage riêng từng bản làm `itso update`
+// ghi `down` vào bản cũ, `up` ở bản mới; rollback về bản cũ thì panel kẹt 503 bảo trì mãi.
+const SharedStorage = VarDir + "/storage"
+
+// laravelStorage là cây storage/ Laravel cần (tarball không chứa storage/logs: git không giữ thư mục rỗng).
+var laravelStorage = []string{
+	"", "/app", "/app/private", "/app/public", "/framework", "/framework/cache", "/framework/cache/data",
+	"/framework/sessions", "/framework/testing", "/framework/views", "/logs",
 }
 
-// writableDirs tạo đủ cây storage/ + bootstrap/cache dưới api/ và giao cho user itso; phần còn lại của
-// bản phát hành vẫn thuộc root (chỉ đọc với panel).
+// writableDirs: storage/ của bản phát hành thành symlink tới SharedStorage (itso 0750), bootstrap/cache (cache config/
+// route của chính bản đó) giao cho itso; phần còn lại của bản phát hành vẫn thuộc root (chỉ đọc với panel).
 func (e *Env) writableDirs(api string) error {
+	own := e.userOwner("itso")
+	if err := e.FS.MkdirAll(VarDir); err != nil {
+		return err
+	}
+	for _, d := range laravelStorage {
+		if _, err := e.FS.EnsureDir(SharedStorage+d, 0o750, own); err != nil {
+			return fmt.Errorf("storage dùng chung %s: %w", d, err)
+		}
+	}
+	st, err := e.FS.Path(api + "/storage")
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(st); err != nil {
+		return err
+	}
+	if err := os.Symlink(SharedStorage, st); err != nil {
+		return err
+	}
 	if err := e.FS.MkdirAll(api + "/bootstrap"); err != nil {
 		return err
 	}
-	own := e.userOwner("itso")
-	for _, d := range laravelWritable {
-		if _, err := e.FS.EnsureDir(api+"/"+d, 0o750, own); err != nil {
-			return fmt.Errorf("thư mục ghi của Laravel %s: %w", d, err)
-		}
+	if _, err := e.FS.EnsureDir(api+"/bootstrap/cache", 0o750, own); err != nil {
+		return fmt.Errorf("bootstrap/cache: %w", err)
 	}
 	return nil
 }
-
 // pgDumpTo chạy pg_dump dưới postgres. BackupDir là của root (0711: đi qua được, không liệt kê được) nên postgres chỉ
 // ghi vào PGDumpDir (postgres, 0700), rồi root chuyển file sang dst (thư mục root 0700, postgres không vào được).
 func (e *Env) pgDumpTo(ctx context.Context, pg *platform.Cred, dst string) error {
