@@ -111,6 +111,8 @@ fi
 # ---------------------------------------------------------------- S2 SFTP chroot
 KEY=$(mktemp -d)/id
 ssh-keygen -q -t ed25519 -N '' -f "$KEY"
+# Như panel (AccessService): drop-in sshd (Match Group itso-sftp/itso-ssh, AuthorizedKeysFile riêng) trước user SFTP.
+agent sshd.match.apply '{"password_authentication":true}' >/dev/null
 res=$(agent sftp.user.ensure "{\"account\":$AJ,\"ssh_access\":false,\"password\":\"$PW_A\"}")
 res2=$(agent ssh.keys.apply "{\"account\":$AJ,\"keys\":[\"$(cat "$KEY.pub")\"]}")
 SSHO=(-i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=5)
@@ -134,8 +136,8 @@ res=$(agent ftp.user.ensure "{\"account\":$AJ,\"username\":\"$FU\",\"root_path\"
 if ok "$res"; then
   plain=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "ftp://127.0.0.1/" --user "$FU:$FPW" 2>&1)
   echo "ftps $(date +%s)" >/tmp/itso-ftps.txt
-  tls=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --ssl-reqd -k -T /tmp/itso-ftps.txt "ftp://127.0.0.1/itso-ftps.txt" --user "$FU:$FPW" 2>&1)
-  owner=$(stat -c %u "/home/$A/itso-ftps.txt" 2>/dev/null)
+  tls=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --ssl-reqd -k -T /tmp/itso-ftps.txt "ftp://127.0.0.1/sites/itso-ftps.txt" --user "$FU:$FPW" 2>&1)
+  owner=$(stat -c %u "/home/$A/sites/itso-ftps.txt" 2>/dev/null)
   if [ "$plain" != 226 ] && [ "$plain" != 250 ] && { [ "$tls" = 226 ] || [ "$tls" = 250 ]; } && [ "$owner" = "$AU" ]; then
     row S3 "FTPS bắt buộc TLS" "FTP thuần bị từ chối; FTPS ghi file thuộc uid account" PASS "FTP thuần: $plain; FTPS upload: $tls; owner uid $owner"
   else
@@ -175,16 +177,16 @@ got=$(stat -c %s "$STG")
 dd if="$SRC" of="$STG" bs=1M skip="$((got / 1048576))" seek="$((got / 1048576))" conv=notrunc status=none
 id itso >/dev/null 2>&1 && chown itso:itso "$STG"
 chmod 0640 "$STG"
-res=$(agent fs.upload.commit "{\"account\":$AJ,\"upload_uuid\":\"$UU\",\"target\":\"big.bin\",\"size\":$((UPLOAD_MB * 1048576)),\"overwrite\":true}")
+res=$(agent fs.upload.commit "{\"account\":$AJ,\"upload_uuid\":\"$UU\",\"target\":\"sites/big.bin\",\"size\":$((UPLOAD_MB * 1048576)),\"overwrite\":true}")
 dt=$(($(date +%s) - t0))
-gotsum=$(sha256sum "/home/$A/big.bin" 2>/dev/null | cut -c1-64)
-own=$(stat -c %u "/home/$A/big.bin" 2>/dev/null)
+gotsum=$(sha256sum "/home/$A/sites/big.bin" 2>/dev/null | cut -c1-64)
+own=$(stat -c %u "/home/$A/sites/big.bin" 2>/dev/null)
 if ok "$res" && [ "$gotsum" = "$want" ] && [ "$own" = "$AU" ] && [ ! -e "$STG" ]; then
   row S5 "Upload ${UPLOAD_MB} MB gửi tiếp sau khi ngắt" "commit đủ byte, sha256 khớp, thuộc uid account, staging bị xóa" PASS "nửa đầu ${got} byte rồi gửi tiếp; sha256 ${want:0:16}…; ${dt} giây"
 else
   row S5 "Upload ${UPLOAD_MB} MB resumable" "sha256 khớp" FAIL "$(ok "$res" && echo commit ok || err "$res"); sha ${gotsum:0:16} vs ${want:0:16}; owner $own; staging còn: $([ -e "$STG" ] && echo có || echo không)"
 fi
-rm -f "$SRC" "/home/$A/big.bin"
+rm -f "$SRC" "/home/$A/sites/big.bin"
 
 # ---------------------------------------------------------------- S6 database import/export + cô lập
 s6=""
@@ -215,7 +217,9 @@ fi
 
 # ---------------------------------------------------------------- S7 terminal trong jail
 SU=01938a97-0003-7000-8000-000000000003
-agent sftp.user.ensure "{\"account\":$AJ,\"ssh_access\":true,\"password\":null}" >/dev/null # gói có SSH: shell bash
+# Gói có SSH: panel (ProvisioningService) đặt shell /bin/bash qua account.ensure rồi thêm vào itso-ssh.
+agent account.ensure "{\"account\":$AJ,\"home_path\":\"/home/$A\",\"shell\":\"/bin/bash\",\"limits\":$LIMITS}" >/dev/null
+agent sftp.user.ensure "{\"account\":$AJ,\"ssh_access\":true,\"password\":null}" >/dev/null
 res=$(agent pty.open "{\"account\":$AJ,\"session_uuid\":\"$SU\",\"cols\":120,\"rows\":40,\"idle_timeout_sec\":900}")
 if ok "$res"; then
   tk=$(data "$res" '["ticket"]')
