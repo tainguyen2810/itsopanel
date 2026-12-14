@@ -297,11 +297,13 @@ it('tự cập nhật chỉ chạy trong cửa sổ giờ, tối đa một lần
     expect(p10w($sa, 'PATCH', "/api/v1/admin/wordpress/sites/{$wp->uuid}", ['update_window' => '2:00-5:00'])->status())->toBe(422);
     expect($sa->call('PATCH', "/api/v1/admin/wordpress/sites/{$wp->uuid}", ['auto_update' => 'all'], ['If-Match' => '"cu"', 'Idempotency-Key' => (string) Str::uuid()])->status())->toBe(412);
 
-    $this->travelTo(Carbon::parse('2026-11-23 12:30:00'));
+    // Mốc ngày tính từ hôm nay (không gắn cứng ngày: du hành về quá khứ làm phiên đăng nhập hỏng).
+    $d0 = Carbon::today()->addDay();
+    $this->travelTo($d0->copy()->setTime(12, 30));
     $this->artisan('itso:wordpress-auto-update')->assertSuccessful();
     expect(Job::query()->where('type', 'wordpress.update')->count())->toBe(0);
 
-    $this->travelTo(Carbon::parse('2026-11-24 01:05:00')); // qua nửa đêm, vẫn trong 22:00-02:00
+    $this->travelTo($d0->copy()->addDay()->setTime(1, 5)); // qua nửa đêm, vẫn trong 22:00-02:00
     $this->artisan('itso:wordpress-auto-update')->assertSuccessful();
     expect(Job::query()->where('type', 'wordpress.update')->count())->toBe(1);
     $up = collect($agent->calls)->firstWhere('op', 'wp.update')['params'];
@@ -309,16 +311,16 @@ it('tự cập nhật chỉ chạy trong cửa sổ giờ, tối đa một lần
         ->and(collect($up['components'])->pluck('type')->all())->toBe(['core', 'plugin']);
     expect(WordPressUpdate::query()->value('trigger'))->toBe('auto')->and(WordPressUpdate::query()->value('requested_by_user_id'))->toBeNull();
 
-    $this->travelTo(Carbon::parse('2026-11-24 01:30:00')); // trong cửa sổ nhưng chưa đủ 20 giờ → bỏ qua
+    $this->travelTo($d0->copy()->addDay()->setTime(1, 30)); // trong cửa sổ nhưng chưa đủ 20 giờ → bỏ qua
     $this->artisan('itso:wordpress-auto-update')->assertSuccessful();
     expect(Job::query()->where('type', 'wordpress.update')->count())->toBe(1);
-    $this->travelTo(Carbon::parse('2026-11-24 23:00:00'));
+    $this->travelTo($d0->copy()->addDay()->setTime(23, 0));
     $this->artisan('itso:wordpress-auto-update')->assertSuccessful();
     expect(Job::query()->where('type', 'wordpress.update')->count())->toBe(2);
 
     // Tắt tự cập nhật → không còn job (phiên mới: phiên cũ đã hết hạn sau hai ngày "du hành").
     p10w($a->spa('SA'), 'PATCH', "/api/v1/admin/wordpress/sites/{$wp->uuid}", ['auto_update' => 'off'])->assertOk();
-    $this->travelTo(Carbon::parse('2026-11-26 23:00:00'));
+    $this->travelTo($d0->copy()->addDays(3)->setTime(23, 0));
     $this->artisan('itso:wordpress-auto-update')->assertSuccessful();
     expect(Job::query()->where('type', 'wordpress.update')->count())->toBe(2)->and($errors)->toBe([]);
 });
