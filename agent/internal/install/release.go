@@ -234,6 +234,11 @@ func (e *Env) extract(r *Release) (string, error) {
 			return "", fmt.Errorf("tarball có loại entry không cho phép (%c): %q", h.Typeflag, h.Name)
 		}
 	}
+	if e.FS.Exists(tmp + "/api") {
+		if err := e.writableDirs(tmp + "/api"); err != nil {
+			return "", err
+		}
+	}
 	_ = e.FS.RemoveTree(dest)
 	if err := e.FS.Rename(tmp, dest); err != nil {
 		return "", err
@@ -242,6 +247,29 @@ func (e *Env) extract(r *Release) (string, error) {
 		return "", err
 	}
 	return dest, nil
+}
+
+// laravelWritable là các thư mục Laravel (uid itso) ghi trong bản phát hành: storage/ và bootstrap/cache
+// (ReadWritePaths của itso-web/itso-worker). Tarball không chứa storage/logs (git không giữ thư mục rỗng).
+var laravelWritable = []string{
+	"storage", "storage/app", "storage/app/private", "storage/app/public",
+	"storage/framework", "storage/framework/cache", "storage/framework/cache/data", "storage/framework/sessions",
+	"storage/framework/testing", "storage/framework/views", "storage/logs", "bootstrap/cache",
+}
+
+// writableDirs tạo đủ cây storage/ + bootstrap/cache dưới api/ và giao cho user itso; phần còn lại của
+// bản phát hành vẫn thuộc root (chỉ đọc với panel).
+func (e *Env) writableDirs(api string) error {
+	if err := e.FS.MkdirAll(api + "/bootstrap"); err != nil {
+		return err
+	}
+	own := e.userOwner("itso")
+	for _, d := range laravelWritable {
+		if _, err := e.FS.EnsureDir(api+"/"+d, 0o750, own); err != nil {
+			return fmt.Errorf("thư mục ghi của Laravel %s: %w", d, err)
+		}
+	}
+	return nil
 }
 
 // CurrentVersion trả phiên bản đang trỏ bởi /opt/itso/current ("" nếu chưa cài).
