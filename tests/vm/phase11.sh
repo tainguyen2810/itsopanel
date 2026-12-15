@@ -92,8 +92,8 @@ SRV=$(jget "$(api GET '/servers?per_page=100')" "d['body']['data'][0]['uuid']")
 [ -n "$SRV" ] || { echo "không đọc được server từ panel" >&2; exit 2; }
 ACC=$(jget "$(api GET '/hosting-accounts?per_page=100')" "next((a['uuid'] for a in d['body']['data'] if a['server']['uuid']=='$SRV' and a['status']=='active'), '')")
 if [ -z "$ACC" ]; then
-  r=$(api GET '/hosting-packages?per_page=10'); pkg=$(b "$r" '["data"][0]["uuid"]')
-  r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm11\",\"primary_domain\":\"vm11.vmtest.example.com\",\"owner\":{\"name\":\"VM11\",\"email\":\"vm11@example.test\"}}")
+  pkg=$(vm_pkg); own=$(vm_owner vm11)
+  r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm11\",\"primary_domain\":\"vm11.vmtest.example.com\",\"owner_user_uuid\":\"$own\"}")
   [ "$(job_wait "$r" 300)" = succeeded ] && ACC=$(b "$r" '["resource"]["uuid"]')
 fi
 ACCN=$(jget "$(api GET "/hosting-accounts/$ACC")" 'd["body"]["data"]["username"]')

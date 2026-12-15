@@ -57,8 +57,8 @@ api() {
 }
 if [ ! -f "$ST/site" ]; then
   SRV=$(jget "$(api GET '/servers?per_page=100')" "d['body']['data'][0]['uuid']")
-  pkg=$(jget "$(api GET '/hosting-packages?per_page=10')" "d['body']['data'][0]['uuid']")
-  r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm12\",\"primary_domain\":\"$SITE\",\"owner\":{\"name\":\"VM12\",\"email\":\"vm12@example.test\"}}")
+  pkg=$(vm_pkg); own=$(vm_owner vm12)
+  r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm12\",\"primary_domain\":\"$SITE\",\"owner_user_uuid\":\"$own\"}")
   for _ in $(seq 1 300); do
     id vm12 >/dev/null 2>&1 && [ "$(curl -s -o /dev/null -w '%{http_code}' --resolve "$SITE:80:127.0.0.1" "http://$SITE/")" != 000 ] && break
     sleep 1

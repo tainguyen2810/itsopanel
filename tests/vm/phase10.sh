@@ -113,8 +113,8 @@ fi
 mkdir -p "$ST" && chmod 0700 "$ST" && : >"$ST/state.env"
 ACC=$(jget "$(api GET '/hosting-accounts?per_page=100')" "next((a['uuid'] for a in d['body']['data'] if a['server']['uuid']=='$SRV' and a['status']=='active'), '')")
 if [ -z "$ACC" ]; then
-  r=$(api GET '/hosting-packages?per_page=10'); pkg=$(b "$r" '["data"][0]["uuid"]')
-  r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm10\",\"primary_domain\":\"vm10.vmtest.example.com\",\"owner\":{\"name\":\"VM10\",\"email\":\"vm10@example.test\"}}")
+  pkg=$(vm_pkg); own=$(vm_owner vm10)
+  r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm10\",\"primary_domain\":\"vm10.vmtest.example.com\",\"owner_user_uuid\":\"$own\"}")
   [ "$(job_wait "$r" 300)" = succeeded ] && ACC=$(res_uuid "$r")
 fi
 ACCN=$(jget "$(api GET "/hosting-accounts/$ACC")" 'd["body"]["data"]["username"]')
