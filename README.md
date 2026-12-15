@@ -1,6 +1,6 @@
 # ITSO Panel
 
-Hệ thống quản trị máy chủ và Web Hosting **dùng nội bộ** cho Ubuntu 24.04 LTS. Cài bằng một lệnh, hoàn tất bằng Web Wizard, quản trị qua Private Admin Panel, người dùng được cấp tài khoản dùng User Hosting Portal.
+Hệ thống quản trị máy chủ và Web Hosting **dùng nội bộ** cho Ubuntu 24.04 LTS. Cài bằng một lệnh (in URL + tài khoản + mật khẩu như aaPanel, phần mềm cài sau trong panel), quản trị qua Private Admin Panel, người dùng được cấp tài khoản dùng User Hosting Portal.
 
 > **Trạng thái:** Phase 1 — Foundation (đang xây dựng). Chưa có bản cài đặt.
 

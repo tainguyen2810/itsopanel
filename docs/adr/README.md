@@ -64,5 +64,6 @@ Mẫu: MADR. Mỗi ADR liên kết mã quyết định trong [DECISIONS.md](../.
 | [0058](0058-offline-installer.md) | Offline installer | Accepted | D-113 |
 | [0059](0059-update-journal-chaos.md) | Journal cập nhật và chaos test | Accepted | D-114 |
 | [0060](0060-release-v1.0.0.md) | Phát hành v1.0.0-rc.1, điều kiện v1.0.0 | Accepted | D-115 |
+| [0061](0061-one-command-install.md) | Cài một lệnh như aaPanel, bỏ Web Wizard bắt buộc | Accepted | D-116, D-53 |
 
 Các quyết định kỹ thuật còn Proposed (D-01, D-02, D-03, D-06–D-13, …) sẽ có ADR khi được duyệt hoặc khi Phase tương ứng bắt đầu.

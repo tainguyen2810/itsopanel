@@ -1,0 +1,38 @@
+# ADR 0061: Cài một lệnh như aaPanel, bỏ Web Wizard bắt buộc
+
+- **Trạng thái:** Accepted (2026-12-15, người dùng yêu cầu: "chỉ cần chạy script là xong, cái nào cần cài thì cài trong panel")
+- **Ngày:** 2026-12-15
+- **Quyết định liên quan:** D-116 (thay một phần D-53 và `docs/planning/10-INSTALLER.md` §5), D-87 (DR vẫn dùng wizard)
+
+## Bối cảnh
+
+Sau `install.sh`, người dùng phải đi 10 bước Web Wizard (mã thiết lập, ngôn ngữ, Super Admin + MFA, truy cập panel,
+stack, bảo mật, quota, backup, SMTP, tổng kết) mới vào được panel. Khi thử trên VM, việc này chậm và lặp lại mỗi lần
+cài. aaPanel chỉ cần chạy script: cuối script in URL + tài khoản + mật khẩu, mọi phần mềm cài sau trong panel.
+
+## Quyết định
+
+1. `itso install` (all-in-one, control-plane) thêm bước `admin` sau `systemd`: gọi
+   `artisan itso:admin-bootstrap --email=… --name=… --password-stdin` (argv cố định; mật khẩu chỉ qua stdin).
+   - Email: `--admin-email` hoặc biến `ITSO_ADMIN_EMAIL`, mặc định `admin@itso.local`. Tên: `--admin-name`.
+   - Mật khẩu: biến `ITSO_ADMIN_PASSWORD` (12–200 ký tự, không nhận qua cờ để khỏi lộ trong `ps`/lịch sử shell);
+     trống thì sinh ngẫu nhiên 20 ký tự chữ + số dễ đọc, in **một lần** ở cuối, không lưu ở đâu.
+   - Đã có SUPER_ADMIN (cài lại trên DB cũ) → không đổi gì, in "đã tạo trước đó".
+   - Đánh dấu `settings.setup.installed_at` (wizard khóa), xếp job nền bảo mật như khi xong wizard (fail2ban + FIM;
+     **không** áp tường lửa vì safe-apply cần người xác nhận trong trình duyệt).
+2. Cuối cài in: URL (có đường vào bí mật), tài khoản, mật khẩu, vân tay chứng chỉ, bước tiếp theo.
+3. MFA vẫn bắt buộc với Super Admin (ADR 0028): `RequireMfa` chặn mọi API trừ hồ sơ/đăng ký TOTP; giao diện chuyển SA
+   chưa bật MFA tới Hồ sơ, có thông báo "Bật xác thực hai lớp để tiếp tục".
+4. CLI: `itso default` in lại URL + tài khoản (như `bt default`); `itso admin reset-password|reset-mfa` bỏ trống email
+   thì dùng Super Admin lưu trong `/etc/itso/panel.json` (`admin_email`).
+5. Đường vào bí mật: Caddy phục vụ `/<entrance>` và `/<entrance>/` → đặt cookie `itso_entrance` (HttpOnly, Secure,
+   SameSite=Lax, 30 ngày) rồi chuyển tới `/admin/`. Trang Admin (HTML/JS) thiếu cookie đúng → 404. API và Portal không
+   đổi (API vẫn kiểm đăng nhập + MFA).
+6. Web Wizard chỉ còn dùng cho `itso install --restore` (vẫn in mã thiết lập, D-87). `itso setup-code` giữ cho DR.
+
+## Hệ quả
+
+- Cài xong là đăng nhập được; Nginx/PHP/MariaDB (Server → Phần mềm), backup, SMTP, allowlist, tường lửa cấu hình trong
+  panel; `/system/readiness` liệt kê việc còn thiếu.
+- Mật khẩu sinh chỉ hiện trong terminal lúc cài; mất thì `sudo itso admin reset-password`.
+- Truy cập thẳng `https://IP:PORT/admin/` khi chưa qua đường vào bí mật trả 404 (cố ý).
