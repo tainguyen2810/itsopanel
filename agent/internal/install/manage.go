@@ -408,6 +408,11 @@ func (e *Env) AllowlistReset(ctx context.Context) error {
 }
 
 func (e *Env) AdminReset(ctx context.Context, what, email string) error {
+	if email == "" {
+		if email = e.AdminEmail(); email == "" {
+			return errors.New("chưa biết email Super Admin: ghi rõ itso admin " + what + " <email>")
+		}
+	}
 	if !reEmail.MatchString(email) {
 		return fmt.Errorf("email không hợp lệ: %q", email)
 	}

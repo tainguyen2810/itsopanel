@@ -40,6 +40,11 @@ type Options struct {
 	Join     string
 	Token    string
 	CASHA256 string
+	// D-116: Super Admin tạo ngay khi cài (không qua wizard web). Email mặc định DefaultAdminEmail; mật khẩu
+	// chỉ nhận qua biến môi trường ITSO_ADMIN_PASSWORD (không qua argv), trống thì sinh ngẫu nhiên.
+	AdminEmail    string
+	AdminName     string
+	AdminPassword string
 }
 
 // otherPanels: dấu hiệu panel khác đã cài (10 §3).

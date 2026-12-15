@@ -40,6 +40,8 @@ type Panel struct {
 	Port     int    `json:"port"`
 	Entrance string `json:"entrance"`
 	Domain   string `json:"domain,omitempty"`
+	// AdminEmail: Super Admin do itso install tạo (D-116); itso default in lại, itso admin reset-password dùng mặc định.
+	AdminEmail string `json:"admin_email,omitempty"`
 }
 
 // Step là một bước cài có checkpoint.
@@ -65,6 +67,7 @@ var Steps = []Step{
 	{"migrate", "Chạy migration và seed", stepMigrate},
 	{"tls", "Sinh chứng chỉ tự ký cho panel", stepTLS},
 	{"systemd", "Cài và bật itso.target", stepSystemd},
+	{"admin", "Tạo tài khoản Super Admin", stepAdmin},
 	{"firewall", "Tường lửa cơ bản", stepFirewall},
 }
 
@@ -89,6 +92,10 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 	} else if o.Join != "" || o.Token != "" {
 		return errors.New("--join/--token chỉ dùng với --role node")
 	}
+	if err := ValidateAdmin(o); err != nil {
+		return err
+	}
+	e.admin = nil
 	steps := StepsFor(o.Role)
 	e.printf("Kiểm tra trước khi cài (preflight):\n")
 	cs := e.Preflight(ctx, o)
@@ -153,28 +160,29 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 		e.printf("Lệnh quản trị: itso node status | itso node rejoin | itso node leave\n")
 		return nil
 	}
-	mode := ""
-	if o.Restore {
-		mode = "restore"
-	}
-	code, err := e.newSetupCode(mode)
-	if err != nil {
-		return err
-	}
 	e.printf("\nITSO Panel %s đã cài đặt thành công\n", st.Version)
 	e.printf("URL:          %s\n", e.URL())
-	e.printf("Mã thiết lập: %s (hết hạn sau 60 phút, chỉ dùng một lần)\n", code)
-	if fp, err := e.certFingerprint(); err == nil {
-		e.printf("Chứng chỉ:    tự ký, SHA256 %s\n", fp)
-	}
 	if o.Restore {
+		code, err := e.newSetupCode("restore")
+		if err != nil {
+			return err
+		}
+		e.printf("Mã thiết lập: %s (hết hạn sau 60 phút, chỉ dùng một lần)\n", code)
 		e.printf("Chế độ khôi phục: mở URL, nhập mã thiết lập rồi chọn \"Khôi phục từ backup\" với bộ khôi phục\n")
 		e.printf("              (đích, repo server + mật khẩu, khóa riêng age). Runbook: docs/runbooks/disaster-recovery.md\n")
+	} else {
+		e.printAdmin()
+	}
+	if fp, err := e.certFingerprint(); err == nil {
+		e.printf("Chứng chỉ:    tự ký, SHA256 %s (trình duyệt sẽ cảnh báo: chấp nhận để vào)\n", fp)
 	}
 	if pin, err := e.CAPin(); err == nil {
 		e.printf("CA nội bộ:    sha256 %s (dùng cho --ca-sha256 khi join node, relay cổng %d)\n", pin, RelayPort)
 	}
-	e.printf("Lệnh quản trị: itso status | itso doctor | itso help\n")
+	if !o.Restore {
+		e.printf("Tiếp theo:    đăng nhập, bật MFA (bắt buộc với Super Admin), rồi cài Nginx/PHP/MariaDB, backup, SMTP… ngay trong panel\n")
+	}
+	e.printf("Lệnh quản trị: itso default | itso status | itso doctor | itso help\n")
 	return nil
 }
 

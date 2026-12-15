@@ -230,8 +230,25 @@ func TestInstallIdempotentAndResumable(t *testing.T) {
 		}
 	}
 	out := r.out.String()
-	if !strings.Contains(out, "URL:          https://203.0.113.10:28443/") || !strings.Contains(out, "Mã thiết lập: ") {
+	if !strings.Contains(out, "URL:          https://203.0.113.10:28443/") || !strings.Contains(out, "Tài khoản:    admin@itso.local\n") ||
+		strings.Contains(out, "Mã thiết lập") {
 		t.Fatal(out)
+	}
+	// D-116: Super Admin tạo ngay khi cài; mật khẩu sinh ngẫu nhiên, in một lần, đi qua stdin (không nằm trong argv).
+	pw := ""
+	for _, l := range strings.Split(out, "\n") {
+		if v, ok := strings.CutPrefix(l, "Mật khẩu:     "); ok {
+			pw = v
+		}
+	}
+	if len(pw) != 20 || strings.Contains(w, pw) {
+		t.Fatalf("mật khẩu %q phải dài 20 và không nằm trong argv:\n%s", pw, w)
+	}
+	if !strings.Contains(w, "artisan itso:admin-bootstrap --email=admin@itso.local --name=Super Admin --password-stdin --no-interaction") {
+		t.Fatal(w)
+	}
+	if r.e.AdminEmail() != "admin@itso.local" {
+		t.Fatal(string(must(r.fs.ReadFile(install.PanelFile))))
 	}
 	if v := r.e.CurrentVersion(); v != "1.0.0" {
 		t.Fatal(v)
@@ -243,7 +260,7 @@ func TestInstallIdempotentAndResumable(t *testing.T) {
 			itsoGID = atoi(strings.Split(l, ":")[2])
 		}
 	}
-	for _, f := range []string{install.AgentKey, install.EnvFile, install.TLSKey, install.SetupFile} {
+	for _, f := range []string{install.AgentKey, install.EnvFile, install.TLSKey} {
 		rp, _ := r.fs.Path(f)
 		fi, err := os.Stat(rp)
 		if err != nil || fi.Mode().Perm() != 0o640 {
@@ -269,6 +286,9 @@ func TestInstallIdempotentAndResumable(t *testing.T) {
 	}
 	if w := r.writes(); len(w) != 0 {
 		t.Fatalf("lần chạy lại không được ghi gì: %v", w)
+	}
+	if out := r.out.String(); !strings.Contains(out, "admin@itso.local (đã tạo trước đó") {
+		t.Fatal(out)
 	}
 	if string(must(r.fs.ReadFile(install.AgentKey))) != key1 {
 		t.Fatal("khóa agent bị sinh lại")
@@ -480,6 +500,56 @@ func TestRepairStatusDoctorPolicyLogsAdmin(t *testing.T) {
 		if err := r.e.AdminReset(ctx, "reset-password", bad); err == nil {
 			t.Fatalf("email %q phải bị từ chối", bad)
 		}
+	}
+}
+
+func TestAdminBootstrapOptions(t *testing.T) {
+	ctx := context.Background()
+	// Panel đã có Super Admin (cài lại trên DB cũ): giữ tài khoản cũ, không in mật khẩu.
+	r := newRig(t)
+	r.fake.Hook = func(c platform.Cmd) (platform.Result, bool) {
+		if strings.Contains(c.String(), "itso:admin-bootstrap") {
+			if string(c.Stdin) != "Mot-mat-khau-dai\n" {
+				t.Errorf("stdin %q", c.Stdin)
+			}
+			return platform.Result{Stdout: []byte("ITSO_ADMIN exists boss@itso.vn\n")}, true
+		}
+		return ops.NewSim(r.fs).Handle(c)
+	}
+	o := opts(release(t, "1.0.0"))
+	o.AdminEmail, o.AdminPassword = "ops@itso.vn", "Mot-mat-khau-dai"
+	if err := r.e.Install(ctx, o); err != nil {
+		t.Fatal(err, r.out.String())
+	}
+	if out := r.out.String(); strings.Contains(out, "Mật khẩu:") || !strings.Contains(out, "boss@itso.vn (đã tạo trước đó") {
+		t.Fatal(out)
+	}
+	if r.e.AdminEmail() != "boss@itso.vn" {
+		t.Fatal(r.e.AdminEmail())
+	}
+	// itso default in lại URL + tài khoản; itso admin reset-password không cần email.
+	r.out.Reset()
+	if err := r.e.Default(); err != nil || !strings.Contains(r.out.String(), "Tài khoản:    boss@itso.vn") || !strings.Contains(r.out.String(), "URL:") {
+		t.Fatal(err, r.out.String())
+	}
+	r.fake.Reset()
+	if err := r.e.AdminReset(ctx, "reset-password", ""); err != nil {
+		t.Fatal(err)
+	}
+	if l := r.fake.Lines(); len(l) != 1 || !strings.HasSuffix(l[0], "itso:admin-reset-password --email=boss@itso.vn --no-interaction") {
+		t.Fatal(l)
+	}
+	// Tùy chọn sai bị từ chối trước khi đụng máy.
+	for _, bad := range []install.Options{{AdminEmail: "x;y"}, {AdminPassword: "ngan"}, {AdminPassword: "dai-nhung-co\nxuong-dong"}, {AdminName: "x"}} {
+		r2 := newRig(t)
+		b := opts(release(t, "1.0.0"))
+		b.AdminEmail, b.AdminPassword, b.AdminName = bad.AdminEmail, bad.AdminPassword, bad.AdminName
+		if err := r2.e.Install(ctx, b); err == nil || len(r2.writes()) != 0 {
+			t.Fatalf("%+v phải bị từ chối: %v", bad, err)
+		}
+	}
+	if err := newRig(t).e.Default(); err == nil {
+		t.Fatal("chưa cài thì itso default phải báo lỗi")
 	}
 }
 
