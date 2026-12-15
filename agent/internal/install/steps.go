@@ -195,7 +195,7 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 		e.printf("          bấm Nâng cao → Tiếp tục. Gắn tên miền + SSL thật sau trong panel.\n")
 	}
 	if !o.Restore {
-		e.printf("Tiếp theo: đăng nhập, bật MFA (bắt buộc với Super Admin), rồi cài Nginx/PHP/MariaDB, backup, SMTP… trong panel.\n")
+		e.printf("Tiếp theo: đăng nhập, cài Nginx/PHP/MariaDB, backup, SMTP… trong panel; nên bật MFA ở Hồ sơ.\n")
 	}
 	e.printf("%s\nThời gian cài: %s\n", bar, e.now().Sub(started).Round(time.Second))
 	e.printf("Lệnh quản trị: gõ \"sudo itso\" để mở menu (như bt của aaPanel) · itso default · itso help\n")

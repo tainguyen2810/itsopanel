@@ -21,7 +21,10 @@ cài. aaPanel chỉ cần chạy script: cuối script in URL + tài khoản + m
    - Đánh dấu `settings.setup.installed_at` (wizard khóa), xếp job nền bảo mật như khi xong wizard (fail2ban + FIM;
      **không** áp tường lửa vì safe-apply cần người xác nhận trong trình duyệt).
 2. Cuối cài in: URL (có đường vào bí mật), tài khoản, mật khẩu, vân tay chứng chỉ, bước tiếp theo.
-3. MFA vẫn bắt buộc với Super Admin (ADR 0028): `RequireMfa` chặn mọi API trừ hồ sơ/đăng ký TOTP; giao diện chuyển SA
+3. **Sửa 2026-12-15 (người dùng: "2fa nếu bật thì tốt, ko bật thì vẫn chạy"):** MFA của Super Admin thành khuyến nghị.
+   Setting `security.admin_mfa_required` (Cài đặt › Bảo mật) mặc định **tắt**; bật thì quay về hành vi cũ bên dưới.
+   `/auth/me` có `mfa_enrollment_required`; Hồ sơ nhắc "Nên bật xác thực hai lớp" khi chưa bật. Thay một phần D-58/ADR 0028.
+   Hành vi khi bật: MFA bắt buộc với Super Admin (ADR 0028): `RequireMfa` chặn mọi API trừ hồ sơ/đăng ký TOTP; giao diện chuyển SA
    chưa bật MFA tới Hồ sơ, có thông báo "Bật xác thực hai lớp để tiếp tục".
 4. CLI: `itso default` in lại URL + tài khoản (như `bt default`); `itso admin reset-password|reset-mfa` bỏ trống email
    thì dùng Super Admin lưu trong `/etc/itso/panel.json` (`admin_email`).

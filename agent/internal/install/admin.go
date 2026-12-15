@@ -11,8 +11,8 @@ import (
 )
 
 // D-116: cài một lệnh như aaPanel. itso install tạo luôn Super Admin và in URL + tài khoản + mật khẩu; Nginx/PHP/
-// MariaDB, backup, SMTP… cài sau trong panel. MFA vẫn bắt buộc với Super Admin: panel buộc bật TOTP ở lần đăng nhập
-// đầu (RequireMfa + màn Hồ sơ). Wizard web chỉ còn cho luồng khôi phục thảm họa (install --restore).
+// MariaDB, backup, SMTP… cài sau trong panel. MFA của Super Admin là khuyến nghị (người dùng chọn 2026-12-15), bật bắt buộc được trong Cài đặt
+// (security.admin_mfa_required). Wizard web chỉ còn cho luồng khôi phục thảm họa (install --restore).
 
 // DefaultAdminEmail là email đăng nhập mặc định của Super Admin đầu tiên.
 const DefaultAdminEmail = "admin@itso.local"

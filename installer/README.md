@@ -29,5 +29,5 @@ Menu `sudo itso`:
 
 Chạy `install.sh` trên terminal sẽ hỏi y/n trước khi cài (như aaPanel); thêm `--yes` để không hỏi.
 
-Lần đăng nhập đầu, Super Admin phải bật MFA (TOTP). Nginx/PHP/MariaDB, backup, SMTP… cài trong panel.
+MFA (TOTP) cho Super Admin là khuyến nghị: bật ở Hồ sơ; muốn bắt buộc thì bật "Bắt buộc MFA cho Super Admin" trong Cài đặt › Bảo mật. Nginx/PHP/MariaDB, backup, SMTP… cài trong panel.
 Web Wizard chỉ còn cho `install --restore` (khôi phục thảm họa).

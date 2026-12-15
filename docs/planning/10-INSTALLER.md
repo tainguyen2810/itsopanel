@@ -56,8 +56,8 @@ Tùy chọn: `--version`, `--channel stable|beta`, `--port`, `--no-firewall`, `-
 
 ## 5. Installation Wizard (web)
 
-> **D-116 (2026-12-15, ADR 0061):** wizard không còn bắt buộc. `itso install` tạo Super Admin; MFA bật ở lần đăng nhập
-> đầu; các bước 3–8 làm trong panel (Cài đặt, Server → Phần mềm, Bảo mật, Backup, Kênh thông báo). Wizard chỉ còn
+> **D-116 (2026-12-15, ADR 0061):** wizard không còn bắt buộc. `itso install` tạo Super Admin; MFA là khuyến nghị (bật ở Hồ sơ;
+> muốn bắt buộc thì bật trong Cài đặt); các bước 3–8 làm trong panel (Cài đặt, Server → Phần mềm, Bảo mật, Backup, Kênh thông báo). Wizard chỉ còn
 > cho `install --restore`. Bảng dưới giữ làm lịch sử.
 
 | Bước | Nội dung |
