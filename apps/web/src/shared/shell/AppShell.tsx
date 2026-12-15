@@ -4,7 +4,7 @@ import { readStorage, writeStorage } from '@/shared/lib/storage';
 import { Drawer, DrawerContent } from '@/ui/Dialog';
 import { CommandPalette, type SearchFn } from './CommandPalette';
 import { ADMIN_NAV, PORTAL_NAV, type NavGroup } from './nav';
-import { Sidebar, SidebarNav, type StorageInfo } from './Sidebar';
+import { SectionTabs, Sidebar, SidebarNav, type StorageInfo } from './Sidebar';
 import { Topbar, type DemoSwitch, type ShellUser } from './Topbar';
 
 const COLLAPSE_KEY = 'itso.sidebar.collapsed';
@@ -67,7 +67,10 @@ function Shell({
         activeKey={activeKey}
         collapsed={collapsed}
         areaLabel={areaLabel}
+        onToggleCollapse={toggle}
         {...(storage ? { storage } : {})}
+        {...(search ? { onOpenSearch: () => setSearchOpen(true) } : {})}
+        {...(onSignOut ? { onSignOut } : {})}
       />
 
       <Drawer open={menuOpen} onOpenChange={setMenuOpen}>
@@ -78,6 +81,7 @@ function Shell({
               activeKey={activeKey}
               onNavigate={() => setMenuOpen(false)}
               {...(storage ? { storage } : {})}
+              {...(onSignOut ? { onSignOut } : {})}
             />
           </div>
         </DrawerContent>
@@ -87,8 +91,6 @@ function Shell({
         <Topbar
           user={user}
           unread={unread}
-          collapsed={collapsed}
-          onToggleCollapse={toggle}
           onOpenMenu={() => setMenuOpen(true)}
           {...(search ? { onOpenSearch: () => setSearchOpen(true) } : {})}
           {...(demo ? { demo } : {})}
@@ -99,8 +101,9 @@ function Shell({
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 focus:outline-none sm:px-6"
+          className="mx-auto w-full max-w-screen-2xl flex-1 px-3 py-4 focus:outline-none sm:px-5"
         >
+          <SectionTabs groups={groups} activeKey={activeKey} />
           {children}
         </main>
       </div>

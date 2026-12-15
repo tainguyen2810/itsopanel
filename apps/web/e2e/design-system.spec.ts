@@ -119,7 +119,7 @@ test.describe('hành vi shell', () => {
     await page.goto('/admin/');
     await page.getByRole('button', { name: 'Thu gọn thanh bên' }).click();
     const aside = page.locator('aside');
-    await expect(aside).toHaveClass(/w-18/);
+    await expect(aside).toHaveClass(/w-16/);
     await expect(page.getByRole('link', { name: 'Máy chủ' })).toBeVisible();
   });
 });

@@ -5,8 +5,6 @@ import {
   Menu,
   Monitor,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
   ShieldCheck,
   Sun,
@@ -27,7 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/ui/DropdownMenu';
-import { Avatar, Kbd } from '@/ui/Feedback';
+import { Avatar } from '@/ui/Feedback';
 
 export interface ShellUser {
   name: string;
@@ -45,8 +43,6 @@ export interface DemoSwitch {
 interface Props {
   user: ShellUser;
   unread: number;
-  collapsed: boolean;
-  onToggleCollapse: () => void;
   onOpenMenu: () => void;
   onOpenSearch?: () => void;
   onOpenNotifications?: () => void;
@@ -60,8 +56,6 @@ const THEME_ICON = { light: Sun, dark: Moon, system: Monitor } as const;
 export function Topbar({
   user,
   unread,
-  collapsed,
-  onToggleCollapse,
   onOpenMenu,
   onOpenSearch,
   onOpenNotifications,
@@ -75,7 +69,7 @@ export function Topbar({
   const lang = i18n.resolvedLanguage === 'en' ? 'en' : 'vi';
 
   return (
-    <header className="sticky top-0 z-(--z-topbar) flex h-15 shrink-0 items-center gap-2 border-b border-border bg-bg/90 px-3 backdrop-blur sm:gap-3 sm:px-5">
+    <header className="sticky top-0 z-(--z-topbar) flex h-12 shrink-0 items-center gap-2 border-b border-border bg-bg/90 px-3 backdrop-blur sm:gap-3 sm:px-5">
       <Button
         variant="outline"
         size="icon"
@@ -91,27 +85,16 @@ export function Topbar({
         </span>
         <span className="hidden sm:inline">ITSO</span>
       </span>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="hidden lg:inline-flex"
-        aria-label={collapsed ? t('topbar.expand') : t('topbar.collapse')}
-        aria-pressed={collapsed}
-        onClick={onToggleCollapse}
-      >
-        {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
-      </Button>
-
       {onOpenSearch && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon"
+          className="lg:hidden"
+          aria-label={t('topbar.search')}
           onClick={onOpenSearch}
-          className="flex h-9 min-w-0 flex-[0_1_28rem] cursor-pointer items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-base text-muted hover:border-input focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <Search aria-hidden className="size-4 shrink-0" />
-          <span className="truncate">{t('topbar.search')}</span>
-          <Kbd className="ml-auto hidden sm:inline">{t('topbar.searchShortcut')}</Kbd>
-        </button>
+          <Search aria-hidden />
+        </Button>
       )}
 
       <div className="ml-auto flex items-center gap-1 sm:gap-2">

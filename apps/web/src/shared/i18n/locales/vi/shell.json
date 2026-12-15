@@ -11,7 +11,8 @@
       "hosting": "Hosting",
       "security": "Bảo mật và sao lưu",
       "admin": "Quản trị",
-      "account": "Tài khoản"
+      "account": "Tài khoản",
+      "main": "Menu"
     },
     "dashboard": "Bảng điều khiển",
     "jobs": "Tác vụ",
@@ -42,10 +43,14 @@
     "registries": "Registry",
     "gitDeployments": "Git deploy",
     "imports": "Import từ panel khác",
-    "system": "Hệ thống"
+    "system": "Hệ thống",
+    "hosting": "Hosting",
+    "logs": "Nhật ký",
+    "section": "Trang trong mục {{name}}"
   },
   "topbar": {
     "search": "Tìm server, tài khoản, website…",
+    "searchShort": "Tìm kiếm",
     "searchShortcut": "Ctrl K",
     "openMenu": "Mở menu",
     "closeMenu": "Đóng menu",

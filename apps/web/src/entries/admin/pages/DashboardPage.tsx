@@ -8,30 +8,27 @@ import {
   RefreshCw,
   Server,
   ShieldAlert,
-  Users,
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useFmt } from '@/shared/format/useFmt';
-import { PageHeader } from '@/shared/page/PageHeader';
+import { cn } from '@/shared/lib/utils';
 import { ErrorState } from '@/shared/page/states';
 import { useSession } from '@/shared/session/SessionContext';
 import { AppLink } from '@/ui/AppLink';
 import { SeverityBadge, StatusBadge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { Card, CardContent, CardHeader } from '@/ui/Card';
-import { AreaChart, BarChart, DonutChart } from '@/ui/Charts';
+import { AreaChart, DonutChart } from '@/ui/Charts';
 import { Skeleton } from '@/ui/Feedback';
 import { Gauge } from '@/ui/Gauge';
 import { ProgressBar } from '@/ui/ProgressBar';
 import { Select } from '@/ui/Select';
-import { StatCard } from '@/ui/StatCard';
-import { get, list } from '../api';
+import { get, list, type Row } from '../api';
 import { auditLabel } from '../labels';
 import { SystemStatusCard } from './SystemStatusCard';
 
 type Range = '1h' | '24h' | '7d';
-const NET_CAPACITY = 125_000_000; // 1 Gbps mỗi server (byte/giây)
 
 function ViewAll({ href }: { href: string }) {
   const { t } = useTranslation('common');
@@ -46,24 +43,127 @@ function ViewAll({ href }: { href: string }) {
   );
 }
 
-function StatLink({
+/** Thẻ trạng thái kiểu aaPanel: chữ ở góc dưới trái, vòng phần trăm ở góc phải. */
+function ResourceCard({
+  title,
+  label,
+  value,
+  detail,
+  thresholds,
+}: {
+  title: string;
+  label: string;
+  value: number;
+  detail: string;
+  thresholds: { warn: number; danger: number };
+}) {
+  return (
+    <Card className="flex items-end justify-between gap-3 px-4 py-3">
+      <div className="min-w-0 pb-1">
+        <p className="text-sm text-muted">{title}</p>
+        <p className="truncate font-medium tabular-nums">{detail}</p>
+      </div>
+      <Gauge
+        label={label}
+        value={value}
+        detail={detail}
+        size={84}
+        hideText
+        tone="success"
+        thresholds={thresholds}
+      />
+    </Card>
+  );
+}
+
+function OverviewTile({
   href,
-  ...card
+  icon: Icon,
+  title,
+  main,
+  side,
+  foot,
+  tone = 'success',
 }: {
   href: string;
-  label: string;
-  value: string;
   icon: LucideIcon;
-  tone: 'primary' | 'info' | 'accent' | 'success' | 'warning';
-  hint?: string;
+  title: string;
+  main: string;
+  side?: string;
+  foot?: string;
+  tone?: 'success' | 'warning';
 }) {
   return (
     <AppLink
       href={href}
-      className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>*]:h-full [&>*]:hover:border-border-strong"
+      className="flex flex-col gap-1 rounded-md border border-transparent bg-surface-2 px-3 py-2.5 hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <StatCard {...card} />
+      <span className="flex items-center justify-between gap-2 font-medium">
+        {title}
+        <Icon aria-hidden className="size-4 text-primary-text" />
+      </span>
+      <span className="flex justify-between gap-2 text-sm">
+        <span className={tone === 'warning' ? 'text-warning-text' : 'text-success-text'}>
+          {main}
+        </span>
+        {side && <span className="text-muted">{side}</span>}
+      </span>
+      {foot && <span className="text-xs text-muted">{foot}</span>}
     </AppLink>
+  );
+}
+
+type ServerRow = Row<'/api/v1/admin/servers'>;
+
+/** Phần mềm đã cài trên máy chủ đang xem (ô vuông như mục Software của aaPanel). */
+function SoftwareCard({ server }: { server: ServerRow | undefined }) {
+  const { t } = useTranslation('admin');
+  const id = server?.uuid ?? '';
+  const sw = useQuery({
+    queryKey: ['admin', 'server', id, 'software'],
+    queryFn: () => list('/api/v1/admin/servers/{id}/software', undefined, { path: { id } }),
+    enabled: id !== '',
+  });
+  const installed = (sw.data ?? []).filter((x) => x.state !== 'available');
+  return (
+    <Card>
+      <CardHeader
+        title={t('dashboard.software')}
+        description={server?.name}
+        action={id ? <ViewAll href={`/admin/servers/${id}/software`} /> : undefined}
+      />
+      <CardContent>
+        {sw.isPending ? (
+          <Skeleton className="h-52" />
+        ) : (
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {installed.map((x) => (
+              <li key={x.key}>
+                <AppLink
+                  href={`/admin/servers/${id}/software`}
+                  className="flex h-full flex-col items-center gap-1.5 rounded-md border border-border px-2 py-3 text-center hover:border-border-strong hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span className="grid size-9 place-items-center rounded-md bg-primary-soft text-sm font-semibold text-primary-text uppercase">
+                    {x.name.slice(0, 2)}
+                  </span>
+                  <span className="w-full truncate text-sm font-medium">{x.name}</span>
+                  <span
+                    className={cn(
+                      'text-xs tabular-nums',
+                      x.state === 'upgradable' ? 'text-warning-text' : 'text-muted',
+                    )}
+                  >
+                    {x.state === 'upgradable'
+                      ? t('dashboard.swUpdate', { version: x.latest_version })
+                      : x.installed_version}
+                  </span>
+                </AppLink>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -74,7 +174,7 @@ export default function DashboardPage() {
   const { user } = useSession();
   const qc = useQueryClient();
   const [range, setRange] = useState<Range>('24h');
-  const [today] = useState(() => Date.now());
+  const [scope, setScope] = useState('all');
 
   const summary = useQuery({
     queryKey: ['admin', 'dashboard'],
@@ -117,17 +217,6 @@ export default function DashboardPage() {
   const srv = servers.data ?? [];
   const online = srv.filter((x) => x.status === 'ready').length;
 
-  // Tài nguyên tổng của các server trong phạm vi.
-  const cores = srv.reduce((a, x) => a + x.resources.cpu_cores, 0);
-  const coresUsed = srv.reduce(
-    (a, x) => a + (x.resources.cpu_cores * x.resources.cpu_pct) / 100,
-    0,
-  );
-  const ram = srv.reduce((a, x) => a + x.resources.ram_mb, 0);
-  const ramUsed = srv.reduce((a, x) => a + x.resources.ram_used_mb, 0);
-  const disk = srv.reduce((a, x) => a + x.resources.disk_mb, 0);
-  const diskUsed = srv.reduce((a, x) => a + x.resources.disk_used_mb, 0);
-
   // Lưu lượng mạng: cộng các server theo từng mốc thời gian.
   const byTime = new Map<string, { time: string; in: number; out: number }>();
   net.forEach((q, i) => {
@@ -144,19 +233,8 @@ export default function DashboardPage() {
     out: Math.round(r.out),
   }));
   const lastNet = netRows.at(-1);
-  const netNow = lastNet ? ((lastNet.in + lastNet.out) * 1_000_000) / 8 : 0;
-  const netCap = NET_CAPACITY * Math.max(1, srv.length);
 
-  // Số website tạo theo ngày (7 ngày gần nhất, cộng dồn).
   const sites = websites.data ?? [];
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(today - (6 - i) * 86_400_000);
-    return d.toISOString().slice(0, 10);
-  });
-  const siteRows = days.map((d) => ({
-    day: `${d.slice(8, 10)}/${d.slice(5, 7)}`,
-    sites: sites.filter((w) => w.created_at.slice(0, 10) <= d).length,
-  }));
 
   const pkgName = new Map((packages.data ?? []).map((p) => [p.code, p.name]));
   const dist = (s?.package_distribution ?? []).filter((p) => p.accounts > 0);
@@ -164,153 +242,191 @@ export default function DashboardPage() {
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ['admin'] });
 
+  // Server đang xem trên các thẻ trạng thái (kiểu aaPanel nhưng nhiều máy chủ): "all" = cộng dồn.
+  const sel = scope === 'all' ? undefined : srv.find((x) => x.uuid === scope);
+  const scoped = sel ? [sel] : srv;
+  const load = scoped.reduce((a, x) => a + (x.resources.load_1m ?? 0), 0);
+  const loadCores = scoped.reduce((a, x) => a + x.resources.cpu_cores, 0);
+  const loadPct = loadCores ? (load * 100) / loadCores : 0;
+  const loadState = loadPct >= 90 ? 'high' : loadPct >= 70 ? 'busy' : 'normal';
+  const sum = (f: (x: (typeof srv)[number]) => number) => scoped.reduce((a, x) => a + f(x), 0);
+  const cpuUsed = sum((x) => (x.resources.cpu_cores * x.resources.cpu_pct) / 100);
+  const ramT = sum((x) => x.resources.ram_mb);
+  const ramU = sum((x) => x.resources.ram_used_mb);
+  const diskT = sum((x) => x.resources.disk_mb);
+  const diskU = sum((x) => x.resources.disk_used_mb);
+  const stopped = sites.filter((w) => w.status !== 'ready').length;
+
   return (
     <>
-      <PageHeader
-        title={t('dashboard.welcome', { name: user.name })}
-        crumb={t('dashboard.title')}
-        description={t('dashboard.subtitle')}
-        actions={
-          <div className="flex items-center gap-2">
-            {s && (
-              <span className="hidden text-sm text-muted sm:inline">
-                {t('dashboard.updated', { time: fmt.dateTime(s.updated_at) })}
-              </span>
-            )}
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={refresh}
-              aria-label={t('dashboard.refresh')}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <h1 className="sr-only">{t('dashboard.welcome', { name: user.name })}</h1>
+        <div
+          role="radiogroup"
+          aria-label={t('dashboard.scope')}
+          className="flex min-w-0 gap-1 overflow-x-auto rounded-lg border border-border bg-surface p-1"
+        >
+          {[{ uuid: 'all', name: t('dashboard.allServers') }, ...srv].map((x) => (
+            <button
+              key={x.uuid}
+              type="button"
+              role="radio"
+              aria-checked={scope === x.uuid}
+              onClick={() => setScope(x.uuid)}
+              className={cn(
+                'shrink-0 cursor-pointer rounded-md px-3 py-1 text-sm whitespace-nowrap text-muted hover:bg-surface-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-ring',
+                scope === x.uuid && 'bg-primary-soft font-medium text-primary-text',
+              )}
             >
-              <RefreshCw aria-hidden />
-            </Button>
-            <Select
-              aria-label={t('dashboard.range')}
-              className="w-32"
-              value={range}
-              onValueChange={(v) => setRange(v as Range)}
-              options={(['1h', '24h', '7d'] as const).map((r) => ({
-                value: r,
-                label: t(`dashboard.ranges.${r}`),
-              }))}
-            />
-          </div>
-        }
-      />
+              {x.name}
+            </button>
+          ))}
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          {s && (
+            <span className="hidden text-sm text-muted sm:inline">
+              {t('dashboard.updated', { time: fmt.dateTime(s.updated_at) })}
+            </span>
+          )}
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={refresh}
+            aria-label={t('dashboard.refresh')}
+          >
+            <RefreshCw aria-hidden />
+          </Button>
+        </div>
+      </div>
 
       {summary.isError && (
         <div className="mb-4">
           <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
         </div>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-        {summary.isError ? null : s === undefined ? (
-          Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-22" />)
+
+      <section
+        aria-label={t('dashboard.resources')}
+        className="grid grid-cols-2 gap-3 xl:grid-cols-4"
+      >
+        {servers.isPending ? (
+          Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-30" />)
         ) : (
           <>
-            <StatLink
-              href="/admin/servers"
-              label={t('dashboard.stats.servers')}
-              value={fmt.num(s.counts.servers ?? 0)}
-              icon={Server}
-              tone="success"
-              hint={t('dashboard.stats.online', { count: online })}
+            <ResourceCard
+              title={t(`dashboard.load.${loadState}`)}
+              label={t('dashboard.load.label')}
+              value={loadPct}
+              detail={t('dashboard.load.detail', { value: fmt.num(load, 2) })}
+              thresholds={{ warn: 70, danger: 90 }}
             />
-            <StatLink
-              href="/admin/websites"
-              label={t('dashboard.stats.websites')}
-              value={fmt.num(s.counts.websites ?? 0)}
-              icon={Globe}
-              tone="info"
+            <ResourceCard
+              title={t('dashboard.cpu')}
+              label={t('dashboard.cpu')}
+              value={loadCores ? (cpuUsed * 100) / loadCores : 0}
+              detail={t('dashboard.cores', { count: loadCores })}
+              thresholds={{ warn: 75, danger: 90 }}
             />
-            <StatLink
-              href="/admin/databases"
-              label={t('dashboard.stats.databases')}
-              value={fmt.num(s.counts.databases ?? 0)}
-              icon={Database}
-              tone="accent"
+            <ResourceCard
+              title={t('dashboard.ram')}
+              label={t('dashboard.ram')}
+              value={ramT ? (ramU * 100) / ramT : 0}
+              detail={`${fmt.mb(ramU)} / ${fmt.mb(ramT)}`}
+              thresholds={{ warn: 80, danger: 92 }}
             />
-            <StatLink
-              href="/admin/hosting-accounts"
-              label={t('dashboard.stats.accounts')}
-              value={fmt.num(s.counts.hosting_accounts ?? 0)}
-              icon={Boxes}
-              tone="primary"
-              hint={t('dashboard.stats.jobsRunning', { count: s.jobs_running })}
+            <ResourceCard
+              title={t('dashboard.disk')}
+              label={t('dashboard.disk')}
+              value={diskT ? (diskU * 100) / diskT : 0}
+              detail={`${fmt.mb(diskU)} / ${fmt.mb(diskT)}`}
+              thresholds={{ warn: 80, danger: 90 }}
             />
-            {user.role === 'SUPER_ADMIN' ? (
-              <StatLink
-                href="/admin/users"
-                label={t('dashboard.stats.users')}
-                value={fmt.num(s.counts.users ?? 0)}
-                icon={Users}
-                tone="warning"
-                hint={t('dashboard.stats.packages', { count: s.counts.packages ?? 0 })}
-              />
-            ) : (
-              <StatLink
-                href="/admin/security"
-                label={t('dashboard.stats.securityEvents')}
-                value={fmt.num(s.security_events_24h)}
-                icon={ShieldAlert}
-                tone="warning"
-              />
-            )}
           </>
         )}
-      </div>
+      </section>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      <Card className="mt-3">
+        <CardHeader title={t('dashboard.overview')} />
+        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {s === undefined ? (
+            Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-18" />)
+          ) : (
+            <>
+              <OverviewTile
+                href="/admin/websites"
+                icon={Globe}
+                title={t('dashboard.stats.websites')}
+                main={t('dashboard.ov.running', { count: sites.length - stopped })}
+                side={t('dashboard.ov.stopped', { count: stopped })}
+                foot={t('dashboard.ov.all', { count: s.counts.websites ?? 0 })}
+              />
+              <OverviewTile
+                href="/admin/databases"
+                icon={Database}
+                title={t('dashboard.stats.databases')}
+                main={t('dashboard.ov.all', { count: s.counts.databases ?? 0 })}
+              />
+              <OverviewTile
+                href="/admin/hosting-accounts"
+                icon={Boxes}
+                title={t('dashboard.stats.accounts')}
+                main={t('dashboard.ov.all', { count: s.counts.hosting_accounts ?? 0 })}
+                foot={t('dashboard.stats.jobsRunning', { count: s.jobs_running })}
+              />
+              <OverviewTile
+                href="/admin/servers"
+                icon={Server}
+                title={t('dashboard.stats.servers')}
+                main={t('dashboard.stats.online', { count: online })}
+                side={t('dashboard.ov.all', { count: s.counts.servers ?? 0 })}
+              />
+              <OverviewTile
+                href="/admin/security"
+                icon={ShieldAlert}
+                title={t('dashboard.ov.security')}
+                main={t('dashboard.ov.events', { count: s.security_events_24h })}
+                foot={t('dashboard.ov.alerts', { count: s.alerts_firing })}
+                tone={s.alerts_firing > 0 ? 'warning' : 'success'}
+              />
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="mt-3 grid gap-3 xl:grid-cols-2">
+        <SoftwareCard server={sel ?? srv[0]} />
         <Card>
           <CardHeader
-            title={t('dashboard.resources')}
-            description={t('dashboard.resourcesHint', { count: srv.length })}
+            title={t('dashboard.network')}
+            action={
+              <Select
+                aria-label={t('dashboard.range')}
+                className="h-8 w-32"
+                value={range}
+                onValueChange={(v) => setRange(v as Range)}
+                options={(['1h', '24h', '7d'] as const).map((r) => ({
+                  value: r,
+                  label: t(`dashboard.ranges.${r}`),
+                }))}
+              />
+            }
           />
-          <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {servers.isPending ? (
-              Array.from({ length: 4 }, (_, i) => (
-                <Skeleton key={i} className="mx-auto size-28 rounded-full" />
-              ))
-            ) : (
-              <>
-                <Gauge
-                  label={t('dashboard.cpu')}
-                  value={cores ? (coresUsed * 100) / cores : 0}
-                  detail={t('dashboard.vcpu', { used: fmt.num(coresUsed), total: fmt.num(cores) })}
-                  tone="success"
-                  thresholds={{ warn: 75, danger: 90 }}
-                />
-                <Gauge
-                  label={t('dashboard.ram')}
-                  value={ram ? (ramUsed * 100) / ram : 0}
-                  detail={`${fmt.mb(ramUsed)} / ${fmt.mb(ram)}`}
-                  tone="primary"
-                  thresholds={{ warn: 80, danger: 92 }}
-                />
-                <Gauge
-                  label={t('dashboard.disk')}
-                  value={disk ? (diskUsed * 100) / disk : 0}
-                  detail={`${fmt.mb(diskUsed)} / ${fmt.mb(disk)}`}
-                  tone="accent"
-                  thresholds={{ warn: 80, danger: 90 }}
-                />
-                <Gauge
-                  label={t('dashboard.bandwidth')}
-                  value={(netNow * 100) / netCap}
-                  detail={t('dashboard.gbps', {
-                    used: fmt.num((netNow * 8) / 1e9, 2),
-                    total: fmt.num((netCap * 8) / 1e9),
-                  })}
-                  tone="info"
-                />
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader title={t('dashboard.network')} description={t(`dashboard.ranges.${range}`)} />
           <CardContent>
+            <dl className="mb-3 grid grid-cols-2 gap-2 rounded-md bg-surface-2 p-3 text-center sm:grid-cols-4">
+              {(
+                [
+                  ['upload', lastNet?.out],
+                  ['download', lastNet?.in],
+                  ['peakUp', Math.max(0, ...netRows.map((r) => r.out))],
+                  ['peakDown', Math.max(0, ...netRows.map((r) => r.in))],
+                ] as const
+              ).map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-xs text-muted">{t(`dashboard.net.${k}`)}</dt>
+                  <dd className="font-semibold tabular-nums">{fmt.num(v ?? 0)} Mbps</dd>
+                </div>
+              ))}
+            </dl>
             {netRows.length === 0 ? (
               <Skeleton className="h-52" />
             ) : (
@@ -319,7 +435,7 @@ export default function DashboardPage() {
                 data={netRows}
                 xKey="time"
                 unit=" Mbps"
-                height={208}
+                height={200}
                 series={[
                   { key: 'in', label: t('dashboard.download') },
                   { key: 'out', label: t('dashboard.upload') },
@@ -330,7 +446,7 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-5">
+      <div className="mt-3 grid gap-3 xl:grid-cols-5">
         <Card className="xl:col-span-3">
           <CardHeader
             title={t('dashboard.serverList')}
@@ -416,22 +532,7 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <CardHeader
-            title={t('dashboard.websiteCount')}
-            description={t('dashboard.websiteTotal', { count: sites.length })}
-          />
-          <CardContent>
-            <BarChart
-              ariaLabel={t('dashboard.websiteAria', { count: sites.length })}
-              data={siteRows}
-              xKey="day"
-              height={200}
-              series={[{ key: 'sites', label: t('dashboard.stats.websites') }]}
-            />
-          </CardContent>
-        </Card>
+      <div className="mt-3 grid gap-3 lg:grid-cols-3">
         <Card>
           <CardHeader title={t('dashboard.packageDist')} />
           <CardContent>
