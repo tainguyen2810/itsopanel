@@ -34,6 +34,7 @@
 curl -fsSLO https://<máy chủ phát hành nội bộ>/releases/<ver>/install.sh
 sudo bash install.sh                       # kiểm chữ ký manifest + sha256, rồi chạy itso install
 sudo itso default                          # in lại URL + tài khoản (mật khẩu in một lần lúc cài; quên: sudo itso admin reset-password)
+sudo itso                                  # menu số như bt của aaPanel: 1 restart … 5 đổi mật khẩu … 8 đổi cổng … 14 thông tin … 28 đường vào
 ```
 
 **Không có mạng (D-113):** chép `itso-<ver>-offline.tar` và `install.sh` của cùng bản vào máy, rồi:

@@ -78,6 +78,8 @@ Tùy chọn: `--version`, `--channel stable|beta`, `--port`, `--no-firewall`, `-
 |---|---|
 | `itso status` | Trạng thái dịch vụ, phiên bản, URL |
 | `itso doctor` | Health check sâu: services, DB, Redis, agent socket, cert, disk, quota, time |
+| `itso` (không tham số) / `itso <số>` | Menu số như `bt` của aaPanel (D-116): 1 restart, 2 stop, 3 start, 4 reload, 5 đổi mật khẩu, 6 đổi tài khoản, 8 đổi cổng, 9 xóa cache, 10 gỡ khóa đăng nhập, 13 gỡ IP allowlist, 14 thông tin đăng nhập, 16 sửa panel, 22 log lỗi, 24 tắt MFA, 28 đổi đường vào |
+| `itso restart` / `stop` / `start` / `reload` | Điều khiển dịch vụ panel (website không bị ảnh hưởng) |
 | `itso default` | In lại URL + tài khoản Super Admin (D-116, như `bt default`) |
 | `itso url` / `itso setup-code` | In lại URL / sinh mã thiết lập mới (chỉ cho wizard khôi phục `--restore`) |
 | `itso admin reset-password [email]` / `reset-mfa` | Khôi phục truy cập (bỏ trống email = Super Admin tạo lúc cài) |

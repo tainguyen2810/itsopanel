@@ -28,7 +28,18 @@ cài. aaPanel chỉ cần chạy script: cuối script in URL + tài khoản + m
 5. Đường vào bí mật: Caddy phục vụ `/<entrance>` và `/<entrance>/` → đặt cookie `itso_entrance` (HttpOnly, Secure,
    SameSite=Lax, 30 ngày) rồi chuyển tới `/admin/`. Trang Admin (HTML/JS) thiếu cookie đúng → 404. API và Portal không
    đổi (API vẫn kiểm đăng nhập + MFA).
-6. Web Wizard chỉ còn dùng cho `itso install --restore` (vẫn in mã thiết lập, D-87). `itso setup-code` giữ cho DR.
+6. **Menu SSH như `bt`** (người dùng yêu cầu 2026-12-15: "tham khảo cách cài đặt và chạy ssh của aapanel… thay bt bằng itso"):
+   `sudo itso` (không tham số, trên terminal) hiện menu số; `sudo itso <số>` chạy thẳng. Số giữ như aaPanel ở mục tương
+   đương: 1 khởi động lại, 2 dừng, 3 bật, 4 tải lại web, 5 đổi mật khẩu (nhập ẩn, trống = ngẫu nhiên), 6 đổi tài khoản
+   (email), 8 đổi cổng, 9 xóa cache, 10 gỡ khóa đăng nhập, 13 gỡ IP allowlist, 14 thông tin đăng nhập (= `itso default`),
+   16 sửa panel, 22 log lỗi, 24 tắt MFA, 28 đổi đường vào bí mật, 0 thoát. Thêm `itso restart|stop|start|reload`.
+   Dừng panel không ảnh hưởng website (nginx/php/db không thuộc `itso.target`). Lệnh artisan mới: `itso:admin-set-email`,
+   `itso:login-unlock`, `itso:admin-reset-password --password-stdin`. Không có mục chạy lệnh tùy ý.
+7. **Cài như aaPanel trên terminal:** hỏi "Cài ITSO Panel vào /opt/itso ngay bây giờ? (y/n)" và hỏi y/n khi preflight có
+   cảnh báo (thay vì bắt chạy lại với `--yes`); không có terminal (script) thì giữ hành vi cũ. Cuối cài in khung "Chúc mừng!",
+   URL Internet/nội bộ theo từng IPv4 của máy, tài khoản, mật khẩu, cảnh báo mở cổng ở security group, ghi chú chứng chỉ tự
+   ký, thời gian cài. IP public sau NAT (VPS cloud) không tự biết được: dùng IP public của nhà cung cấp với cùng cổng + đường vào.
+8. Web Wizard chỉ còn dùng cho `itso install --restore` (vẫn in mã thiết lập, D-87). `itso setup-code` giữ cho DR.
 
 ## Hệ quả
 

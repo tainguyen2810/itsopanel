@@ -8,7 +8,9 @@ Môi trường: container cloud Ubuntu 24.04, Go 1.24, PHP 8.4, PostgreSQL 16 + 
 
 | Bộ test | Lệnh | Kết quả |
 |---|---|---|
-| Agent + installer (race) | `cd agent && go test -race ./...` | PASS (mới: `TestAdminBootstrapOptions`; sửa `TestInstallIdempotentAndResumable`, `TestInstallRestoreMode`) |
+| Agent + installer (race) | `cd agent && go test -race ./...` | PASS (mới: `TestAdminBootstrapOptions`, `TestPanelControl`, `TestInstallConfirm`, `cmd/itso TestMenu`; sửa `TestInstallIdempotentAndResumable`, `TestInstallRestoreMode`) |
+| Menu `sudo itso` trên terminal thật (pty qua `script`) | `/tmp/itso --sandbox --root /tmp/sbx` nhập `0`; nhập `5` + 2 mật khẩu khác nhau | PASS: hiện menu số; mật khẩu không hiện khi gõ; báo "hai lần nhập không khớp" |
+| Lệnh artisan menu | `pest tests/Feature/Auth/AdminBootstrapCliTest.php` (đổi mật khẩu stdin, đổi email, gỡ khóa đăng nhập 429 → 200) | PASS 4/4 |
 | Lệnh tạo Super Admin | `pest tests/Feature/Auth/AdminBootstrapCliTest.php tests/Feature/Auth/AdminResetCliTest.php tests/Feature/Phase4/SetupWizardTest.php` | PASS 11/11 |
 | Pest toàn bộ | `php vendor/bin/pest` (PG 16 + Redis) | 557/558; 1 FAIL có sẵn trên nhánh gốc: `Phase10/WordPressTest` "tự cập nhật…" 419 (test du hành tới ngày cố định 2026-11, CSRF hết hạn), không liên quan |
 | Pint / PHPStan file đổi | `pint --test`, `phpstan analyse` | PASS |
