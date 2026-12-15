@@ -131,7 +131,7 @@
     "changePassword": "Đổi mật khẩu",
     "passwordChanged": "Đã đổi mật khẩu",
     "mfa": "Xác thực hai lớp (TOTP)",
-    "mfaHint": "Bắt buộc với Super Admin và Admin.",
+    "mfaHint": "Khuyến nghị bật để bảo vệ tài khoản quản trị.",
     "mfaOn": "Đã bật xác thực hai lớp",
     "mfaOnHint": "Khi đăng nhập cần mã 6 số từ ứng dụng xác thực.",
     "mfaSetup": "Thiết lập MFA",
@@ -148,7 +148,11 @@
     "thisDevice": "Thiết bị này",
     "lastActive": "hoạt động {{time}}",
     "revoke": "Thu hồi",
-    "sessionRevoked": "Đã thu hồi phiên"
+    "sessionRevoked": "Đã thu hồi phiên",
+    "mfaRequiredTitle": "Bật xác thực hai lớp để tiếp tục",
+    "mfaRequired": "Hệ thống đang bắt buộc MFA cho tài khoản này. Bấm \"Thiết lập MFA\" bên dưới, thêm khóa vào ứng dụng xác thực rồi nhập mã 6 số.",
+    "mfaRecommendedTitle": "Nên bật xác thực hai lớp",
+    "mfaRecommended": "Không bắt buộc, nhưng bật MFA giúp tài khoản an toàn hơn nếu lộ mật khẩu. Bấm \"Thiết lập MFA\" bên dưới."
   },
   "search": {
     "title": "Tìm kiếm",
@@ -2987,9 +2991,8 @@
     "panelName": "Tên panel",
     "locale": "Ngôn ngữ mặc định",
     "timezone": "Múi giờ",
-    "adminMfa": "Bắt buộc MFA cho quản trị viên",
-    "adminMfaHint": "Luôn bật (D-17).",
-    "mfaLocked": "MFA cho quản trị viên không tắt được trong giao diện.",
+    "adminMfa": "Bắt buộc MFA cho Super Admin",
+    "adminMfaHint": "Bật: Super Admin chưa bật MFA phải bật trước khi dùng panel. Tắt (mặc định): MFA là khuyến nghị.",
     "session": "Thời gian phiên (phút)",
     "sessionHint": "Từ 15 đến 720 phút.",
     "captcha": "Hiện captcha portal sau số lần sai",
@@ -3032,7 +3035,6 @@
     "upToDate": "Đang mới nhất",
     "updateNote": "Cập nhật panel theo runbook, không tự cập nhật từ giao diện.",
     "errors": {
-      "mfa": "MFA quản trị viên là bắt buộc",
       "scopes": "Chọn ít nhất một quyền"
     },
     "captchaHint": "Sai mật khẩu bấy nhiêu lần (theo email hoặc IP) thì đăng nhập Portal cần CAPTCHA tự host. 0 = luôn cần. Đăng nhập Admin dùng khóa lũy tiến và MFA.",

@@ -290,6 +290,7 @@ func (e *Env) writableDirs(api string) error {
 	}
 	return nil
 }
+
 // pgDumpTo chạy pg_dump dưới postgres. BackupDir là của root (0711: đi qua được, không liệt kê được) nên postgres chỉ
 // ghi vào PGDumpDir (postgres, 0700), rồi root chuyển file sang dst (thư mục root 0700, postgres không vào được).
 func (e *Env) pgDumpTo(ctx context.Context, pg *platform.Cred, dst string) error {

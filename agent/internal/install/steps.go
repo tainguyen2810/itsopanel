@@ -40,6 +40,8 @@ type Panel struct {
 	Port     int    `json:"port"`
 	Entrance string `json:"entrance"`
 	Domain   string `json:"domain,omitempty"`
+	// AdminEmail: Super Admin do itso install tạo (D-116); itso default in lại, itso admin reset-password dùng mặc định.
+	AdminEmail string `json:"admin_email,omitempty"`
 }
 
 // Step là một bước cài có checkpoint.
@@ -65,6 +67,7 @@ var Steps = []Step{
 	{"migrate", "Chạy migration và seed", stepMigrate},
 	{"tls", "Sinh chứng chỉ tự ký cho panel", stepTLS},
 	{"systemd", "Cài và bật itso.target", stepSystemd},
+	{"admin", "Tạo tài khoản Super Admin", stepAdmin},
 	{"firewall", "Tường lửa cơ bản", stepFirewall},
 }
 
@@ -89,6 +92,10 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 	} else if o.Join != "" || o.Token != "" {
 		return errors.New("--join/--token chỉ dùng với --role node")
 	}
+	if err := ValidateAdmin(o); err != nil {
+		return err
+	}
+	e.admin = nil
 	steps := StepsFor(o.Role)
 	e.printf("Kiểm tra trước khi cài (preflight):\n")
 	cs := e.Preflight(ctx, o)
@@ -121,9 +128,17 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 	for _, c := range cs {
 		warn = warn || c.Status == Warn
 	}
+	if warn && !o.Yes && o.Confirm != nil && o.Confirm("Preflight có cảnh báo (xem trên). Vẫn tiếp tục cài? (y/n): ") {
+		o.Yes = true
+	}
 	if warn && !o.Yes {
 		return errors.New("preflight có cảnh báo: xem lại rồi chạy lại với --yes để tiếp tục")
 	}
+	// Như aaPanel: hỏi một lần trước khi cài mới trên terminal (--yes bỏ qua; chạy lại để tiếp tục thì không hỏi).
+	if len(st.Steps) == 0 && !o.Yes && o.Confirm != nil && !o.Confirm("Cài ITSO Panel vào /opt/itso ngay bây giờ? (y/n): ") {
+		return errors.New("đã hủy, chưa thay đổi gì")
+	}
+	started := e.now()
 	r, err := e.loadRelease(o.ReleaseDir)
 	if err != nil {
 		return err
@@ -153,28 +168,37 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 		e.printf("Lệnh quản trị: itso node status | itso node rejoin | itso node leave\n")
 		return nil
 	}
-	mode := ""
-	if o.Restore {
-		mode = "restore"
-	}
-	code, err := e.newSetupCode(mode)
-	if err != nil {
-		return err
-	}
-	e.printf("\nITSO Panel %s đã cài đặt thành công\n", st.Version)
-	e.printf("URL:          %s\n", e.URL())
-	e.printf("Mã thiết lập: %s (hết hạn sau 60 phút, chỉ dùng một lần)\n", code)
-	if fp, err := e.certFingerprint(); err == nil {
-		e.printf("Chứng chỉ:    tự ký, SHA256 %s\n", fp)
+	bar := strings.Repeat("=", 70)
+	e.printf("\n%s\nChúc mừng! ITSO Panel %s đã cài đặt thành công\n%s\n", bar, st.Version, bar)
+	for _, u := range e.panelURLs() {
+		e.printf("%-14s%s\n", u[0], u[1])
 	}
 	if o.Restore {
+		code, err := e.newSetupCode("restore")
+		if err != nil {
+			return err
+		}
+		e.printf("Mã thiết lập: %s (hết hạn sau 60 phút, chỉ dùng một lần)\n", code)
 		e.printf("Chế độ khôi phục: mở URL, nhập mã thiết lập rồi chọn \"Khôi phục từ backup\" với bộ khôi phục\n")
 		e.printf("              (đích, repo server + mật khẩu, khóa riêng age). Runbook: docs/runbooks/disaster-recovery.md\n")
+	} else {
+		e.printAdmin()
 	}
 	if pin, err := e.CAPin(); err == nil {
 		e.printf("CA nội bộ:    sha256 %s (dùng cho --ca-sha256 khi join node, relay cổng %d)\n", pin, RelayPort)
 	}
-	e.printf("Lệnh quản trị: itso status | itso doctor | itso help\n")
+	e.printf("%s\n", bar)
+	e.printf("Cảnh báo: nếu không mở được panel, hãy mở cổng %d|80|443 và cổng SSH trên tường lửa\n", e.panelPort())
+	e.printf("          của nhà cung cấp (security group) và của máy chủ.\n")
+	if fp, err := e.certFingerprint(); err == nil {
+		e.printf("Lưu ý:    chứng chỉ panel là tự ký (SHA256 %s…): trình duyệt báo \"không an toàn\",\n", fp[:23])
+		e.printf("          bấm Nâng cao → Tiếp tục. Gắn tên miền + SSL thật sau trong panel.\n")
+	}
+	if !o.Restore {
+		e.printf("Tiếp theo: đăng nhập, cài Nginx/PHP/MariaDB, backup, SMTP… trong panel; nên bật MFA ở Hồ sơ.\n")
+	}
+	e.printf("%s\nThời gian cài: %s\n", bar, e.now().Sub(started).Round(time.Second))
+	e.printf("Lệnh quản trị: gõ \"sudo itso\" để mở menu (như bt của aaPanel) · itso default · itso help\n")
 	return nil
 }
 

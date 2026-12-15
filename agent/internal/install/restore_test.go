@@ -111,11 +111,12 @@ func TestInstallRestoreMode(t *testing.T) {
 	if sc.Mode != "restore" || !strings.Contains(r.out.String(), "Khôi phục từ backup") {
 		t.Fatal(sc, r.out.String())
 	}
-	// Cài thường: không có mode.
+	if strings.Contains(strings.Join(r.writes(), "\n"), "itso:admin-bootstrap") || strings.Contains(r.out.String(), "Mật khẩu:") {
+		t.Fatal("--restore không tạo Super Admin mới (khôi phục cùng dữ liệu panel)", r.out.String())
+	}
+	// Cài thường (D-116): không sinh mã thiết lập, không qua wizard.
 	r2 := installed(t)
-	var sc2 install.SetupCode
-	_ = json.Unmarshal(must(r2.fs.ReadFile(install.SetupFile)), &sc2)
-	if sc2.Mode != "" || strings.Contains(string(must(r2.fs.ReadFile(install.SetupFile))), "mode") {
-		t.Fatal(sc2)
+	if r2.fs.Exists(install.SetupFile) || strings.Contains(r2.out.String(), "Mã thiết lập") {
+		t.Fatal(r2.out.String())
 	}
 }

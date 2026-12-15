@@ -125,7 +125,9 @@ it('cài đặt: chỉ SA, không trả secret, ETag/If-Match 412, khóa lạ 42
     // Xóa trống chuỗi có mặc định "" (SMTP không AUTH): "" không bị đổi thành null rồi 422.
     $e = $sa->call('PATCH', '/api/v1/admin/settings/smtp', ['username' => '', 'host' => 'smtp.itso.local']);
     expect($e->status())->toBe(200)->and($e->json('data.values.username') ?? $e->json('data.username'))->toBe('');
-    expect($sa->call('PATCH', '/api/v1/admin/settings/security', ['admin_mfa_required' => false])->status())->toBe(422);
+    // D-116: MFA Super Admin bật/tắt được; giá trị phải là boolean.
+    expect($sa->call('PATCH', '/api/v1/admin/settings/security', ['admin_mfa_required' => true])->status())->toBe(200)
+        ->and($sa->call('PATCH', '/api/v1/admin/settings/security', ['admin_mfa_required' => 'khong'])->status())->toBe(422);
     assertMatchesContract(XA, 'get', '/api/v1/admin/settings/{group}', 404, $sa->get('/api/v1/admin/settings/khac'));
     assertMatchesContract(XA, 'get', '/api/v1/admin/settings/{group}', 403, $a->spa('AD_IN')->get('/api/v1/admin/settings/general'));
 

@@ -1645,7 +1645,7 @@ export function settingsError(group: string, v: Record<string, unknown>): string
     if (!Number.isInteger(n) || n < 15 || n > 720) return 'Thời gian phiên từ 15 đến 720 phút.';
     const c = v.portal_captcha_after_failures as number;
     if (!Number.isInteger(c) || c < 0 || c > 10) return 'Captcha sau 0 (luôn bật) đến 10 lần sai.';
-    if (v.admin_mfa_required !== true) return 'MFA cho quản trị viên là bắt buộc, không tắt được.';
+    if (typeof v.admin_mfa_required !== 'boolean') return 'admin_mfa_required phải là true/false.';
   }
   if (group === 'smtp') {
     const p = v.port as number;

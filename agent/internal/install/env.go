@@ -71,6 +71,8 @@ type Env struct {
 	AfterStep func(step string) error
 	// IP trả địa chỉ in trong URL (mặc định: IPv4 đầu tiên không phải loopback).
 	IP func() string
+	// admin: kết quả bước admin của lần chạy này (in ở cuối itso install; mật khẩu chỉ giữ trong bộ nhớ).
+	admin *adminResult
 }
 
 func (e *Env) now() time.Time {

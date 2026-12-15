@@ -512,12 +512,15 @@ describe('giám sát, audit, thông báo, cài đặt', () => {
     expect(await list()).toHaveLength(0);
   });
 
-  it('cài đặt: chỉ SA, không tắt MFA quản trị, không lộ mật khẩu SMTP trong audit', async () => {
+  it('cài đặt: chỉ SA, MFA Super Admin bật/tắt được (D-116), không lộ mật khẩu SMTP trong audit', async () => {
     expect((await call('PATCH', A('/settings/general'), { panel_name: 'X' }, MINH)).status).toBe(
       403,
     );
     expect(
       (await call('PATCH', A('/settings/security'), { admin_mfa_required: false })).status,
+    ).toBe(200);
+    expect(
+      (await call('PATCH', A('/settings/security'), { admin_mfa_required: 'khong' })).status,
     ).toBe(422);
     expect((await call('PATCH', A('/settings/general'), { nope: 1 })).status).toBe(422);
     const r = await call('PATCH', A('/settings/smtp'), {

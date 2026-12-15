@@ -10,7 +10,6 @@ use App\Auth\LoginThrottle;
 use App\Auth\MfaService;
 use App\Auth\Realm;
 use App\Auth\SessionKeys;
-use App\Domain\Setup\Settings;
 use App\Exceptions\ApiProblem;
 use App\Http\Presenters\UserPresenter;
 use App\Models\User;
@@ -84,8 +83,7 @@ final class AuthController
         $session->regenerateToken();
 
         $methods = $this->mfa->methods($user);
-        $required = $methods !== [] || $user->roleKey() === 'SUPER_ADMIN'
-            || ($user->realm === Realm::PORTAL && Settings::get('security', 'portal_mfa_required') === true);
+        $required = $methods !== [] || $this->present->enrollmentRequired($user);
 
         return response()->json(['data' => ['mfa_required' => $required, 'mfa_methods' => $methods]]);
     }

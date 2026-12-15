@@ -9,8 +9,10 @@ sudo bash install.sh
 ```
 ITSO Panel v0.1.0-alpha đã cài đặt thành công
 URL:        https://203.0.113.10:28443/a8f3k2/      (entrance path ngẫu nhiên)
-Mã thiết lập: 7H4K-Q2PZ-9XWM (hết hạn sau 60 phút, chỉ dùng một lần)
+Tài khoản:    admin@itso.local
+Mật khẩu:     Xk7pQ2mZ…            (sinh ngẫu nhiên, chỉ in một lần — D-116)
 Chứng chỉ:  self-signed, fingerprint SHA256: AB:CD:…
+Tiếp theo:    đăng nhập, bật MFA, rồi cài Nginx/PHP/MariaDB, backup, SMTP… ngay trong panel
 Lệnh quản trị: itso status | itso help
 ```
 
@@ -49,9 +51,15 @@ Tùy chọn: `--version`, `--channel stable|beta`, `--port`, `--no-firewall`, `-
 7. Sinh cert self-signed cho panel (hoặc ACME nếu `--domain` có DNS trỏ đúng).
 8. Cài và enable `itso.target` (agent, web, workers, scheduler, gateway).
 9. Firewall cơ bản (trừ `--no-firewall`): mở SSH port hiện tại (phát hiện từ `sshd -T` + phiên đang dùng), panel port, 80/443; **safe-apply** có rollback.
-10. Health check toàn bộ (`itso doctor`), sinh **mã thiết lập một lần**, in URL.
+10. Tạo Super Admin (`artisan itso:admin-bootstrap`, mật khẩu qua stdin; D-116), in URL + tài khoản + mật khẩu.
+    Chỉ `--restore` mới sinh **mã thiết lập một lần** cho wizard khôi phục.
 
 ## 5. Installation Wizard (web)
+
+> **D-116 (2026-12-15, ADR 0061):** wizard không còn bắt buộc. `itso install` tạo Super Admin; MFA là khuyến nghị (bật ở Hồ sơ;
+> muốn bắt buộc thì bật trong Cài đặt); các bước 3–8 làm trong panel (Cài đặt, Server → Phần mềm, Bảo mật, Backup, Kênh thông báo). Wizard chỉ còn
+> cho `install --restore`. Bảng dưới giữ làm lịch sử.
+
 | Bước | Nội dung |
 |---|---|
 | 0 | Nhập mã thiết lập (chống người lạ chiếm wizard trước admin) |
@@ -70,8 +78,11 @@ Tùy chọn: `--version`, `--channel stable|beta`, `--port`, `--no-firewall`, `-
 |---|---|
 | `itso status` | Trạng thái dịch vụ, phiên bản, URL |
 | `itso doctor` | Health check sâu: services, DB, Redis, agent socket, cert, disk, quota, time |
-| `itso url` / `itso setup-code` | In lại URL / sinh mã thiết lập mới (khi wizard chưa xong) |
-| `itso admin reset-password <email>` / `reset-mfa` | Khôi phục truy cập |
+| `itso` (không tham số) / `itso <số>` | Menu số như `bt` của aaPanel (D-116): 1 restart, 2 stop, 3 start, 4 reload, 5 đổi mật khẩu, 6 đổi tài khoản, 8 đổi cổng, 9 xóa cache, 10 gỡ khóa đăng nhập, 13 gỡ IP allowlist, 14 thông tin đăng nhập, 16 sửa panel, 22 log lỗi, 24 tắt MFA, 28 đổi đường vào |
+| `itso restart` / `stop` / `start` / `reload` | Điều khiển dịch vụ panel (website không bị ảnh hưởng) |
+| `itso default` | In lại URL + tài khoản Super Admin (D-116, như `bt default`) |
+| `itso url` / `itso setup-code` | In lại URL / sinh mã thiết lập mới (chỉ cho wizard khôi phục `--restore`) |
+| `itso admin reset-password [email]` / `reset-mfa` | Khôi phục truy cập (bỏ trống email = Super Admin tạo lúc cài) |
 | `itso security reset-allowlist` / `firewall safe-mode` | Mở lại truy cập khi tự khóa |
 | `itso policy get|set <key>` | Policy cục bộ agent (root terminal, docker, backup.forget…) |
 | `itso update [--version]` | Cập nhật có checkpoint |

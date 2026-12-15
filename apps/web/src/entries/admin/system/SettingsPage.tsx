@@ -35,7 +35,7 @@ export const generalSchema = z.object({
   timezone: z.string().min(1, 'form.required'),
 });
 export const securitySchema = z.object({
-  admin_mfa_required: z.literal(true, { error: 'admin:settings.errors.mfa' }),
+  admin_mfa_required: z.boolean(),
   session_lifetime_min: num(15, 720),
   portal_captcha_after_failures: num(0, 10),
   portal_mfa_required: z.boolean(),
@@ -106,11 +106,7 @@ export default function SettingsPage() {
           value: 'security',
           label: t('settings.tabs.security'),
           content: (
-            <GroupForm
-              group="security"
-              schema={securitySchema}
-              note={<Alert tone="info" title={t('settings.mfaLocked')} />}
-            >
+            <GroupForm group="security" schema={securitySchema}>
               {(c) => (
                 <>
                   <SwitchField

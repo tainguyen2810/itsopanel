@@ -152,6 +152,7 @@ paths:
                   - own.*
                   scopes: []
                   mfa_verified_at: '2026-11-20T08:15:00+07:00'
+                  mfa_enrollment_required: false
                   impersonating:
                     uuid: 01938a01-0001-7000-8000-000001000001
                     name: Quản trị hệ thống
@@ -287,6 +288,7 @@ paths:
                   - own.*
                   scopes: []
                   mfa_verified_at: '2026-11-20T08:15:00+07:00'
+                  mfa_enrollment_required: false
                   impersonating: null
         '401':
           $ref: ./common.yaml#/components/responses/Unauthorized
@@ -409,6 +411,7 @@ paths:
                   - own.*
                   scopes: []
                   mfa_verified_at: '2026-11-20T08:15:00+07:00'
+                  mfa_enrollment_required: false
                   impersonating: null
         '429':
           $ref: ./common.yaml#/components/responses/TooManyRequests
@@ -650,6 +653,7 @@ paths:
                   - own.*
                   scopes: []
                   mfa_verified_at: '2026-11-20T08:15:00+07:00'
+                  mfa_enrollment_required: false
                   impersonating: null
         '401':
           $ref: ./common.yaml#/components/responses/Unauthorized

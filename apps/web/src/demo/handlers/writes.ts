@@ -126,6 +126,7 @@ export function registerAuthWrites(on: typeof import('../router').on) {
       permissions: ctx.actor.role === 'SUPER_ADMIN' ? ['*'] : [],
       scopes: [],
       mfa_verified_at: ctx.db.now(),
+      mfa_enrollment_required: false,
       impersonating: null,
     });
   };
