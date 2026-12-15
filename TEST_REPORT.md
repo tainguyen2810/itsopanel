@@ -2,6 +2,21 @@
 
 > Cập nhật cuối mỗi prompt và cuối mỗi Phase. Ghi lệnh chạy thật và kết quả thật.
 
+## 2026-12-14 — Chạy toàn bộ test tự động trên `main` + sửa test phụ thuộc ngày — nhánh `claude/project-thread-sexzk2`
+
+Người dùng yêu cầu chạy toàn bộ test tự động trước khi kiểm thử VM/VPS. Lượt đầu trên `main` (`147cf0c`): `make check` **19 PASS · 1 SKIP · 3 FAIL** (1 655 s). Cả 3 lỗi do test, không phải do tính năng:
+
+- `db-verify` (`database/tests/60_security.sql`): chèn sự kiện WAF với `now()` vào partition mặc định rồi tạo partition cứng `2026-12` → từ tháng 12/2026 PostgreSQL từ chối (`updated partition constraint for default partition would be violated`). Sửa: sự kiện dùng thời điểm cố định `2020-01-15`, partition kiểm là `2099-12`.
+- `test-api` 554/555 (`Phase10/WordPressTest.php`, tự cập nhật): du hành về ngày cố định 23–26/11/2026, sau ngày thật thì đăng nhập lại bị 419. Sửa: mốc ngày tính từ `Carbon::today()->addDay()`.
+- `test-web` 637/638 (`entries/admin/App.test.tsx`): `findByRole` tiêu đề "Chào mừng trở lại" quá 1 s khi cả bộ chạy song song (chạy riêng 7/7, chạy lại cả bộ 638/638). Sửa: timeout 5 s cho 3 lần chờ tiêu đề tổng quan.
+
+| Bộ test | Lệnh | Kết quả |
+|---|---|---|
+| Từng phần sau sửa | `make db-verify` · `pest tests/Feature/Phase10/WordPressTest.php` · `vitest run src/entries/admin/App.test.tsx` | 178 PASS · 7/7 PASS · 7/7 PASS |
+| Toàn bộ | `make check` (PostgreSQL 16 + Redis thật) | **22 PASS · 1 SKIP · 0 FAIL** (1 471 s): Playwright 758/758, Vitest 638/638, Pest 555/555, db-verify 178, Go 21 gói + fuzz, installer, unit systemd, git-clean. staticcheck SKIP (chưa cài trong container) |
+
+**Chưa chạy (chờ VM):** như trên. **Test bị bỏ qua:** không.
+
 ## 2026-11-23 — Phase 12 / Prompt 12.8 (Tích hợp: e2e stack thật, Gate G1–G8, make check, v1.0.0-rc.1) — nhánh `phase-12`
 
 Phạm vi: `apps/web/e2e-real/phase12.spec.ts` (import aaPanel/HestiaCP/nginx → chạy → cutover → rollback trên agent sandbox; CIS; Sẵn sàng production). `tests/vm/gate.sh` điều phối G1–G8 trên VM (`--only`, báo cáo con của node/G4/G6/G7, `--allow-uninstall`, `--record` gọi `itso:gate-record`); G3 thử webshell, RCE giả định (op `fs.read` traversal, uid 0 → `invalid_params`). `docs/gate/G1–G8.md` + README: tiêu chí đo được, phần đã kiểm trong container, lệnh VM; cả 8 `pending_vm`. Nâng phiên bản `1.0.0-rc.1` (agent, config, release script, `.env.example`), `docs/releases/v1.0.0-rc.1.md`, `docs/reports/phase-12.md`.

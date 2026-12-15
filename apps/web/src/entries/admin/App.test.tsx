@@ -4,6 +4,9 @@ import { mockFetch, renderWithProviders } from '@/test/render';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { App } from './App';
 
+// Trang tổng quan tải nhiều query: khi cả bộ test chạy song song, 1 giây mặc định của findBy* có thể không đủ.
+const SLOW = { timeout: 5000 };
+
 const at = (path: string) => createMemoryHistory({ initialEntries: [path] });
 
 const status = {
@@ -29,7 +32,7 @@ describe('admin entry', () => {
     );
     renderWithProviders(<App history={at('/admin/dashboard')} />);
     expect(
-      await screen.findByRole('heading', { level: 1, name: /^Chào mừng trở lại/ }),
+      await screen.findByRole('heading', { level: 1, name: /^Chào mừng trở lại/ }, SLOW),
     ).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('link', { name: /^Máy chủ/ })).toHaveAttribute(
@@ -60,7 +63,7 @@ describe('admin entry', () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({})));
     renderWithProviders(<App history={at('/admin/dashboard')} />, { lang: 'en' });
     expect(
-      await screen.findByRole('heading', { level: 1, name: /^Welcome back/ }),
+      await screen.findByRole('heading', { level: 1, name: /^Welcome back/ }, SLOW),
     ).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
   });
@@ -69,7 +72,7 @@ describe('admin entry', () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({})));
     const history = at('/admin/');
     renderWithProviders(<App history={history} />);
-    await screen.findByRole('heading', { level: 1, name: /^Chào mừng trở lại/ });
+    await screen.findByRole('heading', { level: 1, name: /^Chào mừng trở lại/ }, SLOW);
     expect(history.location.pathname).toBe('/admin/dashboard');
 
     history.push('/admin/servers/01938a02-0001-7000-8000-000002000001/nginx');

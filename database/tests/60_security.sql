@@ -27,9 +27,10 @@ SELECT itso_test.assert('WAF mới ở chế độ DetectionOnly',
 
 SELECT itso_test.expect_ok('Sự kiện WAF vào partition mặc định',
   $$INSERT INTO waf_events (at, website_id, rule_id, severity, action, client_ip)
-    VALUES (now(), 1, 942100, 'critical', 'blocked', '198.51.100.23')$$);
+    VALUES ('2020-01-15 00:00:00+00', 1, 942100, 'critical', 'blocked', '198.51.100.23')$$);
+-- Tháng xa trong tương lai: không trùng ngày chạy test thật (sự kiện ở trên nằm trong partition mặc định).
 SELECT itso_test.assert('Có partition waf_events theo tháng',
-  itso_ensure_waf_partition('2026-12-01') = 'waf_events_202612');
+  itso_ensure_waf_partition('2099-12-01') = 'waf_events_209912');
 SELECT itso_test.expect_error('Hành động WAF lạ bị từ chối',
   $$INSERT INTO waf_events (at, website_id, rule_id, severity, action) VALUES (now(), 1, 1, 'low', 'allow')$$, '23514');
 
