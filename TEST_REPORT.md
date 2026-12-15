@@ -2,6 +2,25 @@
 
 > Cập nhật cuối mỗi prompt và cuối mỗi Phase. Ghi lệnh chạy thật và kết quả thật.
 
+## 2026-12-15 — Cài một lệnh như aaPanel (D-116, ADR 0061) — nhánh `claude/project-thread-9y5fhg` (trên `fix/installer-writable-storage`)
+
+Môi trường: container cloud Ubuntu 24.04, Go 1.24, PHP 8.4, PostgreSQL 16 + Redis cục bộ, Node/pnpm.
+
+| Bộ test | Lệnh | Kết quả |
+|---|---|---|
+| Agent + installer (race) | `cd agent && go test -race ./...` | PASS (mới: `TestAdminBootstrapOptions`; sửa `TestInstallIdempotentAndResumable`, `TestInstallRestoreMode`) |
+| Lệnh tạo Super Admin | `pest tests/Feature/Auth/AdminBootstrapCliTest.php tests/Feature/Auth/AdminResetCliTest.php tests/Feature/Phase4/SetupWizardTest.php` | PASS 11/11 |
+| Pest toàn bộ | `php vendor/bin/pest` (PG 16 + Redis) | 557/558; 1 FAIL có sẵn trên nhánh gốc: `Phase10/WordPressTest` "tự cập nhật…" 419 (test du hành tới ngày cố định 2026-11, CSRF hết hạn), không liên quan |
+| Pint / PHPStan file đổi | `pint --test`, `phpstan analyse` | PASS |
+| Web | `pnpm lint` (eslint, prettier, tsc, i18n 3719 key vi = en) · `pnpm test` | PASS · 638/638 |
+| install.sh | `make test-installer` | PASS 20/20 |
+| Caddyfile đường vào bí mật | Caddy 2.8.4 thật với bản Caddyfile (php_server thay bằng respond): `/admin/` không cookie → 404; `/<entrance>/` → 302 `/admin/` + `Set-Cookie itso_entrance` ; cookie đúng → 200; cookie sai/thêm ký tự → 404; `/portal/`, `/api/` không đổi | PASS |
+| Chặn exec | `make no-exec` | PASS |
+| Unit systemd | `make units-check` | FAIL có sẵn trên nhánh gốc: `itso-agent.service` exposure 5.1 > 5.0 (không đổi unit ở đây) |
+
+**Chưa kiểm:** cài thật trên VM (thêm hàng V7 vào `tests/vm/run-all.sh`); chạy qua máy của người dùng.
+**Test bị bỏ qua:** không.
+
 ## 2026-11-23 — Phase 12 / Prompt 12.8 (Tích hợp: e2e stack thật, Gate G1–G8, make check, v1.0.0-rc.1) — nhánh `phase-12`
 
 Phạm vi: `apps/web/e2e-real/phase12.spec.ts` (import aaPanel/HestiaCP/nginx → chạy → cutover → rollback trên agent sandbox; CIS; Sẵn sàng production). `tests/vm/gate.sh` điều phối G1–G8 trên VM (`--only`, báo cáo con của node/G4/G6/G7, `--allow-uninstall`, `--record` gọi `itso:gate-record`); G3 thử webshell, RCE giả định (op `fs.read` traversal, uid 0 → `invalid_params`). `docs/gate/G1–G8.md` + README: tiêu chí đo được, phần đã kiểm trong container, lệnh VM; cả 8 `pending_vm`. Nâng phiên bản `1.0.0-rc.1` (agent, config, release script, `.env.example`), `docs/releases/v1.0.0-rc.1.md`, `docs/reports/phase-12.md`.
