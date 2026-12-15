@@ -41,12 +41,22 @@
 		root * /opt/itso/current/api/public
 		php_server
 	}
+	# Đường vào bí mật (D-116, như "security entrance" của aaPanel): `itso install` in URL https://IP:PORT/<entrance>/.
+	# Mở đường đó → đặt cookie rồi chuyển vào /admin/. Trang Admin (HTML/JS) không có cookie → 404 nên máy quét
+	# không thấy panel. API vẫn tự kiểm đăng nhập + MFA như cũ; Portal không bị ảnh hưởng.
+	@entrance path /{$ITSO_ENTRANCE} /{$ITSO_ENTRANCE}/
+	handle @entrance {
+		header Set-Cookie "itso_entrance={$ITSO_ENTRANCE}; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"
+		redir * /admin/ 302
+	}
 	handle /portal* {
 		root * /opt/itso/current/web
 		try_files {path} /portal/index.html
 		file_server
 	}
 	handle {
+		@noEntrance not header_regexp Cookie (?:^|;\s*)itso_entrance={$ITSO_ENTRANCE}(?:;|$)
+		respond @noEntrance "Not Found" 404
 		root * /opt/itso/current/web
 		try_files {path} /admin/index.html
 		file_server

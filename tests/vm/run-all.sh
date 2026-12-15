@@ -69,6 +69,20 @@ fi
 code=$(curl -ks -o /dev/null -w '%{http_code}' "https://127.0.0.1:$(sed -n 's/^ITSO_PANEL_PORT=//p' /etc/itso/itso.env)/api/v1/system/health")
 [ "$code" = 200 ] && row V5 "HTTPS /api/v1/system/health" "200" PASS "200" || row V5 "HTTPS /api/v1/system/health" "200" FAIL "HTTP $code"
 
+# V7 (D-116) cài một lệnh: log lần 1 in tài khoản + mật khẩu; lần 2 giữ Super Admin; đường vào bí mật hoạt động.
+port=$(sed -n 's/^ITSO_PANEL_PORT=//p' /etc/itso/itso.env)
+ent=$(sed -n 's/^ITSO_ENTRANCE=//p' /etc/itso/itso.env)
+c_admin=$(curl -ks -o /dev/null -w '%{http_code}' "https://127.0.0.1:$port/admin/")
+c_ent=$(curl -ks -o /dev/null -w '%{http_code} %{redirect_url}' "https://127.0.0.1:$port/$ent/")
+c_in=$(curl -ks -o /dev/null -w '%{http_code}' -b "itso_entrance=$ent" "https://127.0.0.1:$port/admin/")
+if grep -q '^Tài khoản:    admin@itso.local$' /root/itso-install-1.log && grep -q '^Mật khẩu:     [A-Za-z0-9]\{20\}$' /root/itso-install-1.log \
+  && grep -q 'đã tạo trước đó' /root/itso-install-2.log && ! grep -q '^Mật khẩu:' /root/itso-install-2.log \
+  && [ "$c_admin" = 404 ] && [[ "$c_ent" == "302 "*"/admin/" ]] && [ "$c_in" = 200 ]; then
+  row V7 "Cài một lệnh + đường vào bí mật (D-116)" "in tài khoản/mật khẩu; /admin/ 404 khi chưa qua /<entrance>/" PASS "/admin/ $c_admin, /$ent/ $c_ent, có cookie $c_in"
+else
+  row V7 "Cài một lệnh + đường vào bí mật (D-116)" "in tài khoản/mật khẩu; /admin/ 404 khi chưa qua /<entrance>/" FAIL "/admin/ $c_admin, /$ent/ $c_ent, có cookie $c_in; $(grep -E '^(Tài khoản|Mật khẩu)' /root/itso-install-1.log | sed 's/Mật khẩu: .*/Mật khẩu: ***/' | tr '\n' ' ')"
+fi
+
 # Cài recipe stress-ng cho E1 (qua agent thật).
 r=$(agent software.install '{"recipe":"stress-ng"}' --timeout 600)
 [ "$(jget "$r" 'd["body"]["ok"]')" = True ] && row V6 "software.install stress-ng qua agent" "installed" PASS "$(jget "$r" 'd["body"]["data"]')" \
