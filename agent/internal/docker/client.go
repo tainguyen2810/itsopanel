@@ -15,11 +15,16 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
-// APIVersion là phiên bản Engine API agent dùng (Docker 24+, Ubuntu 24.04 docker.io).
+// APIVersion là phiên bản Engine API tối thiểu agent dùng (Docker 24+, Ubuntu 24.04 docker.io). Engine mới bỏ API cũ
+// (Docker 29 của noble-updates: tối thiểu 1.44), nên client thương lượng: dùng bản Engine báo (header Api-Version của
+// /_ping) nhưng không vượt maxAPIVersion (bản agent đã kiểm), không dưới APIVersion.
 const APIVersion = "v1.43"
+
+const maxAPIVersion = 47 // v1.47 (Docker 27)
 
 // DefaultSocket là socket Engine (root:docker 0660; agent chạy root).
 const DefaultSocket = "/var/run/docker.sock"
@@ -33,6 +38,9 @@ const (
 type Client struct {
 	hc   *http.Client
 	base string
+
+	mu         sync.Mutex
+	negotiated bool
 }
 
 // NewClient tạo client cho socket (chưa kết nối; lỗi kết nối trả ErrUnavailable ở từng lệnh).
@@ -60,7 +68,7 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, body
 		}
 		rd = bytes.NewReader(b)
 	}
-	u := c.base + path
+	u := c.apiBase(ctx) + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
@@ -100,6 +108,34 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, body
 		_, _ = io.Copy(io.Discard, lr)
 	}
 	return resp.StatusCode, nil
+}
+
+// apiBase trả http://docker/v1.NN sau khi hỏi Engine phiên bản API (một lần; lỗi thì giữ APIVersion, thử lại lần sau).
+func (c *Client) apiBase(ctx context.Context) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.negotiated || !strings.HasPrefix(c.base, "http://docker/") {
+		return c.base
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", "http://docker/_ping", nil)
+	if err != nil {
+		return c.base
+	}
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return c.base
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<10))
+	_ = resp.Body.Close()
+	c.negotiated = true
+	minor := 43
+	if v, ok := strings.CutPrefix(resp.Header.Get("Api-Version"), "1."); ok {
+		if n, err := strconv.Atoi(v); err == nil && n > minor {
+			minor = min(n, maxAPIVersion)
+		}
+	}
+	c.base = "http://docker/v1." + strconv.Itoa(minor)
+	return c.base
 }
 
 func statusErr(code int, msg string) error {
