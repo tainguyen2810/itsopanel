@@ -122,7 +122,9 @@ COMMON = {
         "role": enum("SUPER_ADMIN", "ADMIN", "USER"), "status": enum("active", "locked", "disabled"),
         "mfa_enabled": b(), "locale": enum("vi", "en"), "timezone": s(), "last_login_at": NDT}, TS)),
     "Me": obj({"user": cref("User"), "permissions": arr(s()), "scopes": arr(obj({"scope_type": s(), "uuid": UUID, "name": s()})),
-               "mfa_verified_at": NDT, "impersonating": nullable(cref("UserRef"))}),
+               "mfa_verified_at": NDT,
+               # D-116: true = hệ thống bắt user bật MFA trước khi thao tác (admin_mfa_required / portal_mfa_required).
+               "mfa_enrollment_required": b(), "impersonating": nullable(cref("UserRef"))}),
     "Session": obj({"uuid": UUID, "ip": s(), "user_agent": s(), "current": b(), "last_active_at": DT, "created_at": DT}),
     "LoginRequest": obj({"email": s("email"), "password": s(minLength=1, maxLength=200, writeOnly=True),
                          "remember": b(), "captcha": cref("CaptchaSolution")}, required=["email", "password"]),

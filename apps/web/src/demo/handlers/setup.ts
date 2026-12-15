@@ -148,6 +148,7 @@ export function registerSetup() {
       permissions: ['*'],
       scopes: [],
       mfa_verified_at: null,
+      mfa_enrollment_required: false,
       impersonating: null,
     });
   });

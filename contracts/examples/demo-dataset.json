@@ -8976,7 +8976,7 @@
       "timezone": "Asia/Ho_Chi_Minh"
     },
     "security": {
-      "admin_mfa_required": true,
+      "admin_mfa_required": false,
       "session_lifetime_min": 120,
       "portal_captcha_after_failures": 3,
       "portal_mfa_required": false
@@ -9981,6 +9981,7 @@
     ],
     "scopes": [],
     "mfa_verified_at": "2026-11-20T08:15:00+07:00",
+    "mfa_enrollment_required": false,
     "impersonating": null
   },
   "me_portal": {
@@ -10003,6 +10004,7 @@
     ],
     "scopes": [],
     "mfa_verified_at": "2026-11-20T08:15:00+07:00",
+    "mfa_enrollment_required": false,
     "impersonating": null
   },
   "terminal": {

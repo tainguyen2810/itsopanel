@@ -7625,6 +7625,7 @@ export interface components {
             }[];
             /** Format: date-time */
             mfa_verified_at: string | null;
+            mfa_enrollment_required: boolean;
             impersonating: components["schemas"]["UserRef"] | null;
         };
         /** @description Virtual user Pure-FTPd (D-73). Tầng nghiệp vụ bắt buộc tiền tố `<username>_`. */
@@ -27784,6 +27785,7 @@ export interface operations {
                      *         ],
                      *         "scopes": [],
                      *         "mfa_verified_at": "2026-11-20T08:15:00+07:00",
+                     *         "mfa_enrollment_required": false,
                      *         "impersonating": null
                      *       }
                      *     }
@@ -33359,6 +33361,7 @@ export interface operations {
                      *         ],
                      *         "scopes": [],
                      *         "mfa_verified_at": "2026-11-20T08:15:00+07:00",
+                     *         "mfa_enrollment_required": false,
                      *         "impersonating": null
                      *       }
                      *     }
@@ -33501,6 +33504,7 @@ export interface operations {
                      *         ],
                      *         "scopes": [],
                      *         "mfa_verified_at": "2026-11-20T08:15:00+07:00",
+                     *         "mfa_enrollment_required": false,
                      *         "impersonating": null
                      *       }
                      *     }
@@ -33768,6 +33772,7 @@ export interface operations {
                      *         ],
                      *         "scopes": [],
                      *         "mfa_verified_at": "2026-11-20T08:15:00+07:00",
+                     *         "mfa_enrollment_required": false,
                      *         "impersonating": null
                      *       }
                      *     }

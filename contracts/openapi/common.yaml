@@ -557,6 +557,8 @@ components:
           - string
           - 'null'
           format: date-time
+        mfa_enrollment_required:
+          type: boolean
         impersonating:
           oneOf:
           - $ref: '#/components/schemas/UserRef'
@@ -566,6 +568,7 @@ components:
       - permissions
       - scopes
       - mfa_verified_at
+      - mfa_enrollment_required
       - impersonating
       additionalProperties: false
     Session:

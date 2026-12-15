@@ -131,7 +131,7 @@
     "changePassword": "Change password",
     "passwordChanged": "Password changed",
     "mfa": "Two-factor authentication (TOTP)",
-    "mfaHint": "Required for Super Admins and Admins.",
+    "mfaHint": "Recommended to protect administrator accounts.",
     "mfaOn": "Two-factor authentication is on",
     "mfaOnHint": "Signing in requires a 6-digit code from your authenticator app.",
     "mfaSetup": "Set up MFA",
@@ -150,7 +150,9 @@
     "revoke": "Revoke",
     "sessionRevoked": "Session revoked",
     "mfaRequiredTitle": "Turn on two-factor authentication to continue",
-    "mfaRequired": "Super Admins must enable MFA before using the panel. Click \"Set up MFA\" below, add the key to your authenticator app, then enter the 6-digit code."
+    "mfaRequired": "MFA is required for this account. Click \"Set up MFA\" below, add the key to your authenticator app, then enter the 6-digit code.",
+    "mfaRecommendedTitle": "Turn on two-factor authentication",
+    "mfaRecommended": "Optional, but MFA keeps your account safe if your password leaks. Click \"Set up MFA\" below."
   },
   "search": {
     "title": "Search",
@@ -2989,9 +2991,8 @@
     "panelName": "Panel name",
     "locale": "Default language",
     "timezone": "Time zone",
-    "adminMfa": "Require MFA for administrators",
-    "adminMfaHint": "Always on (D-17).",
-    "mfaLocked": "Administrator MFA cannot be turned off in the UI.",
+    "adminMfa": "Require MFA for Super Admins",
+    "adminMfaHint": "On: a Super Admin without MFA must enable it before using the panel. Off (default): MFA is recommended.",
     "session": "Session lifetime (minutes)",
     "sessionHint": "From 15 to 720 minutes.",
     "captcha": "Portal captcha after failed attempts",
@@ -3034,7 +3035,6 @@
     "upToDate": "Up to date",
     "updateNote": "Update the panel via the runbook; no self-update from the UI.",
     "errors": {
-      "mfa": "Administrator MFA is mandatory",
       "scopes": "Choose at least one permission"
     },
     "captchaHint": "After this many failures (per email or IP), Portal sign-in requires the self-hosted CAPTCHA. 0 = always required. Admin sign-in uses progressive lockout and MFA instead.",

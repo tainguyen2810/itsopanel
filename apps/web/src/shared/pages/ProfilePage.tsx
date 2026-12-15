@@ -241,15 +241,22 @@ export default function ProfilePage() {
   const fmt = useFmt();
   const me = useQuery({ queryKey: ['me'], queryFn: () => getAuth('/api/v1/auth/me') });
   const u = me.data?.user;
-  // SUPER_ADMIN chưa bật MFA (vừa cài bằng itso install, D-116): chỉ vào được trang này cho tới khi bật.
+  // Hệ thống bắt bật MFA (setting): chỉ vào được trang này cho tới khi bật. Không bắt thì chỉ nhắc (D-116).
   const mustEnroll = useSession().status === 'enroll';
   return (
     <>
       <PageHeader title={t('profile.title')} description={t('profile.description')} />
-      {mustEnroll && (
+      {mustEnroll ? (
         <Alert tone="warning" title={t('profile.mfaRequiredTitle')} className="mb-4">
           {t('profile.mfaRequired')}
         </Alert>
+      ) : (
+        u &&
+        !u.mfa_enabled && (
+          <Alert tone="info" title={t('profile.mfaRecommendedTitle')} className="mb-4">
+            {t('profile.mfaRecommended')}
+          </Alert>
+        )
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="lg:col-span-2">

@@ -19,7 +19,7 @@ use Throwable;
 /**
  * D-116: `itso install` tạo Super Admin đầu tiên (cài một lệnh như aaPanel, không qua wizard web). Mật khẩu đọc từ
  * stdin (`--password-stdin`) để không lộ trong argv. Panel đã có SUPER_ADMIN → không đổi gì, in "exists".
- * MFA vẫn bắt buộc: SA chưa bật TOTP chỉ vào được Hồ sơ để bật (RequireMfa), tức là ngay lần đăng nhập đầu.
+ * MFA là khuyến nghị (người dùng chọn 2026-12-15); bắt buộc khi bật security.admin_mfa_required trong Cài đặt.
  * Đánh dấu wizard đã xong (setup.installed_at) và xếp job nền bảo mật (fail2ban + FIM; tường lửa để trong panel).
  *
  * Kết quả cho itso (dòng cuối stdout): "ITSO_ADMIN created <email>" hoặc "ITSO_ADMIN exists <email>".

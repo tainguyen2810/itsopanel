@@ -2,6 +2,7 @@
 
 use App\Auth\Totp;
 use App\Models\MfaCredential;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,16 @@ function enrollTotp($test, $spa): array
     return [$secret, $res->json('data.recovery_codes')];
 }
 
-it('SUPER_ADMIN chưa bật MFA: login báo mfa_required, mọi thao tác bị chặn trừ me/enroll/logout', function () {
+it('D-116: SUPER_ADMIN chưa bật MFA vẫn dùng được panel khi không bắt buộc (mặc định), MFA chỉ là khuyến nghị', function () {
+    $sa = User::factory()->superAdmin()->create();
+    $spa = $this->spa('admin');
+    expect($spa->login($sa)->json('data'))->toBe(['mfa_required' => false, 'mfa_methods' => []]);
+    $spa->get('/api/v1/admin/system/version')->assertOk();
+    expect($spa->get('/api/v1/auth/me')->json('data.mfa_enrollment_required'))->toBeFalse();
+});
+
+it('admin_mfa_required bật: SUPER_ADMIN chưa bật MFA: login báo mfa_required, mọi thao tác bị chặn trừ me/enroll/logout', function () {
+    Setting::query()->create(['group_key' => 'security', 'key' => 'admin_mfa_required', 'value' => ['v' => true]]);
     $sa = User::factory()->superAdmin()->create();
     $spa = $this->spa('admin');
     $res = $spa->login($sa);
@@ -31,7 +41,7 @@ it('SUPER_ADMIN chưa bật MFA: login báo mfa_required, mọi thao tác bị c
     $blocked = $spa->get('/api/v1/admin/system/version');
     expect($blocked->status())->toBe(403)->and($blocked->json('code'))->toBe('mfa_required');
     expect($spa->get('/api/v1/auth/sessions')->json('code'))->toBe('mfa_required');
-    $spa->get('/api/v1/auth/me')->assertOk();
+    expect($spa->get('/api/v1/auth/me')->assertOk()->json('data.mfa_enrollment_required'))->toBeTrue();
 
     enrollTotp($this, $spa);
     $spa->get('/api/v1/admin/system/version')->assertOk();

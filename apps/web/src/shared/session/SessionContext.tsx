@@ -58,10 +58,12 @@ const NOBODY: Persona = { uuid: '', name: '', email: '', role: 'USER', label: ''
 interface Me {
   user: { uuid: string; name: string; email: string; role: Role; mfa_enabled: boolean };
   mfa_verified_at: string | null;
+  /** D-116: hệ thống bắt bật MFA (setting admin_mfa_required / portal_mfa_required); mặc định MFA chỉ là khuyến nghị. */
+  mfa_enrollment_required: boolean;
 }
 
-/** Phiên thật: `/auth/me` theo realm (cookie phiên `itso_{realm}_session`). */
-function useRealSession(realm: Realm) {
+/** Phiên thật: `/auth/me` (cookie phiên `itso_{realm}_session`, realm theo header của client). */
+function useRealSession() {
   const qc = useQueryClient();
   const me = useQuery({
     queryKey: ['me'],
@@ -103,9 +105,9 @@ function useRealSession(realm: Realm) {
     const user = { uuid: u.uuid, name: u.name, email: u.email, role: u.role, label: LABEL[u.role] };
     if (data.mfa_verified_at) return { status: 'ready', user };
     if (u.mfa_enabled) return { status: 'mfa', user };
-    if (realm === 'admin' && u.role === 'SUPER_ADMIN') return { status: 'enroll', user };
+    if (data.mfa_enrollment_required) return { status: 'enroll', user };
     return { status: 'ready', user };
-  }, [data, isError, realm]);
+  }, [data, isError]);
   const { status, user } = derived;
   return { status, user, refresh, signOut };
 }
@@ -117,7 +119,7 @@ export function SessionProvider({ realm, children }: { realm: Realm; children: R
     () => currentPersona(realm).uuid,
     () => currentPersona(realm).uuid,
   );
-  const real = useRealSession(realm);
+  const real = useRealSession();
   const value = useMemo<Session>(() => {
     const user = PERSONA_MODE
       ? (PERSONAS[realm].find((p) => p.uuid === uuid) ?? currentPersona(realm))

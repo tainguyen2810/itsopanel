@@ -12,8 +12,9 @@ return [
         'timezone' => ['default' => 'Asia/Ho_Chi_Minh', 'rules' => ['string', 'timezone:all']],
     ],
     'security' => [
-        // MFA cho quản trị viên luôn bật (D-58), giữ khóa để UI hiển thị.
-        'admin_mfa_required' => ['default' => true, 'rules' => ['boolean', 'accepted']],
+        // D-116 (2026-12-15, người dùng chọn): MFA của Super Admin là khuyến nghị, không bắt buộc. Bật khóa này thì
+        // SUPER_ADMIN chưa bật TOTP bị chặn mọi thao tác cho tới khi bật (như D-58 cũ).
+        'admin_mfa_required' => ['default' => false, 'rules' => ['boolean']],
         'session_lifetime_min' => ['default' => 120, 'rules' => ['integer', 'between:15,720']],
         // CAPTCHA proof-of-work (ADR 0028): sau N lần sai theo IP hoặc email; 0 = luôn bật.
         'portal_captcha_after_failures' => ['default' => 3, 'rules' => ['integer', 'between:0,10']],

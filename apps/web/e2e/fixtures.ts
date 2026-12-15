@@ -74,7 +74,13 @@ export async function prepare(page: Page, opts: { theme: 'light' | 'dark'; lang?
   await page.route('**/api/v1/auth/me', (r) => {
     const realm = r.request().headers()['x-itso-realm'] === 'portal' ? 'portal' : 'admin';
     return r.fulfill({
-      json: { data: { user: ME[realm], mfa_verified_at: '2026-11-20T08:00:00+07:00' } },
+      json: {
+        data: {
+          user: ME[realm],
+          mfa_verified_at: '2026-11-20T08:00:00+07:00',
+          mfa_enrollment_required: false,
+        },
+      },
     });
   });
   await page.route('**/api/v1/system/health', (r) =>

@@ -874,7 +874,7 @@ AUDIT = [
 
 SETTINGS = {
     "general": {"panel_name": "ITSO Panel", "default_locale": "vi", "timezone": "Asia/Ho_Chi_Minh"},
-    "security": {"admin_mfa_required": True, "session_lifetime_min": 120, "portal_captcha_after_failures": 3,
+    "security": {"admin_mfa_required": False, "session_lifetime_min": 120, "portal_captcha_after_failures": 3,
                  "portal_mfa_required": False},
     "smtp": {"host": "smtp.itso.local", "port": 587, "username": "panel@itso.local", "from": "ITSO Panel <panel@itso.local>",
              "encryption": "starttls"},
@@ -1025,9 +1025,9 @@ PORTAL_OVERVIEW = {
 }
 
 ME_ADMIN = {"user": USERS[0], "permissions": ["*"], "scopes": [], "mfa_verified_at": T2,
-            "impersonating": None}
+            "mfa_enrollment_required": False, "impersonating": None}
 ME_PORTAL = {"user": USERS[2], "permissions": ["own.*"], "scopes": [], "mfa_verified_at": T2,
-             "impersonating": None}
+             "mfa_enrollment_required": False, "impersonating": None}
 
 TERMINAL = {"ticket": "tkt_9QwErTy2uIoP", "ws_url": "wss://admin.itso.local/gateway/terminal",
             "expires_at": "2026-11-20T08:15:30+07:00", "mode": "account", "unix_user": "anphat",

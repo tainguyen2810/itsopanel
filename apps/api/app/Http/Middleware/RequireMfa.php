@@ -16,8 +16,9 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * `itso.mfa`: phiên của user đã bật TOTP phải xác minh MFA; SUPER_ADMIN chưa bật MFA bị chặn mọi thao tác
- * (chỉ còn /auth/me, đăng ký TOTP, đăng xuất). Token API (máy) không qua MFA.
+ * `itso.mfa`: phiên của user đã bật TOTP phải xác minh MFA. Chưa bật MFA thì chỉ bị chặn (còn /auth/me, đăng ký
+ * TOTP, đăng xuất) khi hệ thống bắt buộc: SUPER_ADMIN với security.admin_mfa_required (D-116: mặc định tắt),
+ * USER Portal với security.portal_mfa_required. Token API (máy) không qua MFA.
  */
 final class RequireMfa
 {
@@ -36,7 +37,7 @@ final class RequireMfa
             if ($request->session()->get(SessionKeys::MFA_VERIFIED_AT) === null) {
                 throw ApiProblem::mfaRequired('Nhập mã MFA để tiếp tục (POST /auth/mfa/verify).');
             }
-        } elseif ($user->roleKey() === 'SUPER_ADMIN') {
+        } elseif ($user->roleKey() === 'SUPER_ADMIN' && Settings::get('security', 'admin_mfa_required') === true) {
             throw ApiProblem::mfaRequired('SUPER_ADMIN phải bật MFA trước khi thao tác (POST /auth/mfa/totp:enroll).');
         } elseif ($user->realm === Realm::PORTAL && Settings::get('security', 'portal_mfa_required') === true) {
             // ADR 0028 §2: hệ thống bắt buộc USER bật MFA.

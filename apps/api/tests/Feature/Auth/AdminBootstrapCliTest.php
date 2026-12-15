@@ -48,13 +48,13 @@ it('tạo Super Admin từ stdin, khóa wizard, ghi audit không có mật khẩ
         ->and(Hash::check('mat-khau-rat-dai-2026', $u->refresh()->password_hash))->toBeTrue();
 });
 
-it('SA chưa bật MFA chỉ được đăng ký TOTP sau khi đăng nhập', function () {
+it('SA vừa cài đăng nhập là dùng được ngay; MFA là khuyến nghị (D-116)', function () {
     bootstrapStdin("mat-khau-rat-dai-2026\n");
     $this->artisan('itso:admin-bootstrap', ['--email' => 'admin@itso.local', '--password-stdin' => true])->assertSuccessful();
     $spa = $this->spa('admin');
     $spa->get('/api/v1/auth/csrf')->assertNoContent();
     $spa->post('/api/v1/auth/login', ['email' => 'admin@itso.local', 'password' => 'mat-khau-rat-dai-2026'])->assertOk();
-    expect($spa->get('/api/v1/admin/users')->json('code'))->toBe('mfa_required');
+    $spa->get('/api/v1/admin/users')->assertOk();
     expect($spa->post('/api/v1/auth/mfa/totp:enroll')->status())->toBeLessThan(300);
 });
 
