@@ -148,7 +148,9 @@
     "thisDevice": "Thiết bị này",
     "lastActive": "hoạt động {{time}}",
     "revoke": "Thu hồi",
-    "sessionRevoked": "Đã thu hồi phiên"
+    "sessionRevoked": "Đã thu hồi phiên",
+    "mfaRequiredTitle": "Bật xác thực hai lớp để tiếp tục",
+    "mfaRequired": "Super Admin bắt buộc bật MFA trước khi dùng panel. Bấm \"Thiết lập MFA\" bên dưới, thêm khóa vào ứng dụng xác thực rồi nhập mã 6 số."
   },
   "search": {
     "title": "Tìm kiếm",

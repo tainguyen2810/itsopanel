@@ -148,7 +148,9 @@
     "thisDevice": "This device",
     "lastActive": "active {{time}}",
     "revoke": "Revoke",
-    "sessionRevoked": "Session revoked"
+    "sessionRevoked": "Session revoked",
+    "mfaRequiredTitle": "Turn on two-factor authentication to continue",
+    "mfaRequired": "Super Admins must enable MFA before using the panel. Click \"Set up MFA\" below, add the key to your authenticator app, then enter the 6-digit code."
   },
   "search": {
     "title": "Search",
