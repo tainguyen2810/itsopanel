@@ -620,3 +620,119 @@ func TestInstallOfflineUsesLocalRepoOnly(t *testing.T) {
 		t.Fatalf("itso.env phải tắt ACME khi offline:\n%s", env)
 	}
 }
+
+// Menu SSH kiểu `bt` (D-116): đổi cổng/đường vào/mật khẩu/email, dịch vụ, gỡ khóa đăng nhập.
+func TestPanelControl(t *testing.T) {
+	r := installed(t)
+	ctx := context.Background()
+	r.fake.Reset()
+	if err := r.e.ChangePort(ctx, 39443); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(must(r.fs.ReadFile(install.EnvFile))), "\nITSO_PANEL_PORT=39443\n") || !strings.Contains(r.e.URL(), ":39443/") {
+		t.Fatal(string(must(r.fs.ReadFile(install.EnvFile))))
+	}
+	if rp, _ := r.fs.Path(install.EnvFile); func() bool { fi, err := os.Stat(rp); return err != nil || fi.Mode().Perm() != 0o640 }() {
+		t.Fatal("itso.env phải giữ quyền 0640")
+	}
+	w := strings.Join(r.writes(), "\n")
+	for _, want := range []string{"artisan optimize:clear", "artisan optimize", "systemctl restart itso.target"} {
+		if !strings.Contains(w, want) {
+			t.Fatalf("thiếu %q:\n%s", want, w)
+		}
+	}
+	for _, bad := range []int{80, 1000, 5433, 28444, 70000} {
+		if err := r.e.ChangePort(ctx, bad); err == nil {
+			t.Fatalf("cổng %d phải bị từ chối", bad)
+		}
+	}
+
+	if err := r.e.ChangeEntrance(ctx, "/Bimat2026/"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(r.e.URL(), "/bimat2026/") || !strings.Contains(string(must(r.fs.ReadFile(install.EnvFile))), "\nITSO_ENTRANCE=bimat2026\n") {
+		t.Fatal(r.e.URL())
+	}
+	for _, bad := range []string{"api", "ab", "a b c d", "x;rm", strings.Repeat("a", 33)} {
+		if err := r.e.ChangeEntrance(ctx, bad); err == nil {
+			t.Fatalf("đường vào %q phải bị từ chối", bad)
+		}
+	}
+	if err := r.e.ChangeEntrance(ctx, ""); err != nil || strings.HasSuffix(r.e.URL(), "/bimat2026/") {
+		t.Fatal("bỏ trống phải sinh đường vào ngẫu nhiên", err)
+	}
+
+	r.fake.Reset()
+	var stdinSeen string
+	r.fake.Hook = func(c platform.Cmd) (platform.Result, bool) {
+		if strings.Contains(c.String(), "itso:admin-reset-password") {
+			stdinSeen = string(c.Stdin)
+		}
+		return platform.Result{}, true
+	}
+	if err := r.e.SetAdminPassword(ctx, "", "Mat-khau-moi-2027"); err != nil {
+		t.Fatal(err)
+	}
+	l := r.fake.Lines()
+	if len(l) != 1 || !strings.HasSuffix(l[0], "itso:admin-reset-password --email=admin@itso.local --password-stdin --no-interaction") ||
+		stdinSeen != "Mat-khau-moi-2027\n" || strings.Contains(l[0], "Mat-khau") {
+		t.Fatal(l, stdinSeen)
+	}
+	if err := r.e.SetAdminPassword(ctx, "", "ngan"); err == nil {
+		t.Fatal("mật khẩu ngắn phải bị từ chối")
+	}
+	r.out.Reset()
+	if err := r.e.SetAdminPassword(ctx, "", ""); err != nil || !strings.Contains(r.out.String(), "Mật khẩu mới: ") {
+		t.Fatal(err, r.out.String())
+	}
+
+	if err := r.e.SetAdminEmail(ctx, "", "Ops@Itso.VN"); err != nil || r.e.AdminEmail() != "ops@itso.vn" {
+		t.Fatal(err, r.e.AdminEmail())
+	}
+	if err := r.e.SetAdminEmail(ctx, "", "x;y"); err == nil {
+		t.Fatal("email sai phải bị từ chối")
+	}
+
+	r.fake.Reset()
+	for _, a := range []string{"restart", "stop", "start", "reload"} {
+		if err := r.e.ServiceAction(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.e.LoginUnlock(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(r.fake.Lines(), "\n")
+	for _, want := range []string{"systemctl restart itso.target", "systemctl stop itso.target", "systemctl start itso.target",
+		"systemctl restart itso-web.service", "artisan itso:login-unlock --no-interaction"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("thiếu %q:\n%s", want, got)
+		}
+	}
+	if err := r.e.ServiceAction(ctx, "rm"); err == nil {
+		t.Fatal("thao tác lạ phải bị từ chối")
+	}
+}
+
+// Như aaPanel: trên terminal, itso install hỏi y/n trước khi cài mới và khi preflight có cảnh báo.
+func TestInstallConfirm(t *testing.T) {
+	r := newRig(t)
+	o := opts(release(t, "1.0.0"))
+	o.Yes = false
+	var asked []string
+	o.Confirm = func(q string) bool { asked = append(asked, q); return false }
+	if err := r.e.Install(context.Background(), o); err == nil || len(r.writes()) != 0 {
+		t.Fatal("trả lời n phải dừng, chưa đụng gì máy:", err, r.writes())
+	}
+	if len(asked) == 0 {
+		t.Fatal("phải hỏi trước khi cài")
+	}
+	asked = nil
+	o.Confirm = func(q string) bool { asked = append(asked, q); return true }
+	if err := r.e.Install(context.Background(), o); err != nil {
+		t.Fatal(err, r.out.String())
+	}
+	if !strings.Contains(strings.Join(asked, "|"), "Cài ITSO Panel vào /opt/itso") || !strings.Contains(r.out.String(), "Chúc mừng!") {
+		t.Fatal(asked, r.out.String())
+	}
+}

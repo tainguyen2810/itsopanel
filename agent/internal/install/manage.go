@@ -57,6 +57,38 @@ func defaultIP() string {
 	return "127.0.0.1"
 }
 
+// panelURLs: các địa chỉ in cuối lúc cài (như aaPanel in địa chỉ Internet + nội bộ). Có tên miền → một URL.
+func (e *Env) panelURLs() [][2]string {
+	var p Panel
+	if ok, _ := e.readJSON(PanelFile, &p); !ok || p.Domain != "" || e.IP != nil {
+		return [][2]string{{"URL:", e.URL()}}
+	}
+	var out [][2]string
+	if addrs, err := net.InterfaceAddrs(); err == nil {
+		for _, a := range addrs {
+			n, ok := a.(*net.IPNet)
+			if !ok || n.IP.IsLoopback() || n.IP.To4() == nil || n.IP.IsLinkLocalUnicast() {
+				continue
+			}
+			label := "URL Internet:"
+			if n.IP.IsPrivate() {
+				label = "URL nội bộ:"
+			}
+			out = append(out, [2]string{label, fmt.Sprintf("https://%s:%d/%s/", n.IP, p.Port, p.Entrance)})
+		}
+	}
+	if len(out) == 0 {
+		return [][2]string{{"URL:", e.URL()}}
+	}
+	return out
+}
+
+func (e *Env) panelPort() int {
+	var p Panel
+	_, _ = e.readJSON(PanelFile, &p)
+	return p.Port
+}
+
 // URL trả địa chỉ panel từ panel.json.
 func (e *Env) URL() string {
 	var p Panel

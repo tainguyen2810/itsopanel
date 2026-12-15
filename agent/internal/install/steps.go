@@ -128,9 +128,17 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 	for _, c := range cs {
 		warn = warn || c.Status == Warn
 	}
+	if warn && !o.Yes && o.Confirm != nil && o.Confirm("Preflight có cảnh báo (xem trên). Vẫn tiếp tục cài? (y/n): ") {
+		o.Yes = true
+	}
 	if warn && !o.Yes {
 		return errors.New("preflight có cảnh báo: xem lại rồi chạy lại với --yes để tiếp tục")
 	}
+	// Như aaPanel: hỏi một lần trước khi cài mới trên terminal (--yes bỏ qua; chạy lại để tiếp tục thì không hỏi).
+	if len(st.Steps) == 0 && !o.Yes && o.Confirm != nil && !o.Confirm("Cài ITSO Panel vào /opt/itso ngay bây giờ? (y/n): ") {
+		return errors.New("đã hủy, chưa thay đổi gì")
+	}
+	started := e.now()
 	r, err := e.loadRelease(o.ReleaseDir)
 	if err != nil {
 		return err
@@ -160,8 +168,11 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 		e.printf("Lệnh quản trị: itso node status | itso node rejoin | itso node leave\n")
 		return nil
 	}
-	e.printf("\nITSO Panel %s đã cài đặt thành công\n", st.Version)
-	e.printf("URL:          %s\n", e.URL())
+	bar := strings.Repeat("=", 70)
+	e.printf("\n%s\nChúc mừng! ITSO Panel %s đã cài đặt thành công\n%s\n", bar, st.Version, bar)
+	for _, u := range e.panelURLs() {
+		e.printf("%-14s%s\n", u[0], u[1])
+	}
 	if o.Restore {
 		code, err := e.newSetupCode("restore")
 		if err != nil {
@@ -173,16 +184,21 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 	} else {
 		e.printAdmin()
 	}
-	if fp, err := e.certFingerprint(); err == nil {
-		e.printf("Chứng chỉ:    tự ký, SHA256 %s (trình duyệt sẽ cảnh báo: chấp nhận để vào)\n", fp)
-	}
 	if pin, err := e.CAPin(); err == nil {
 		e.printf("CA nội bộ:    sha256 %s (dùng cho --ca-sha256 khi join node, relay cổng %d)\n", pin, RelayPort)
 	}
-	if !o.Restore {
-		e.printf("Tiếp theo:    đăng nhập, bật MFA (bắt buộc với Super Admin), rồi cài Nginx/PHP/MariaDB, backup, SMTP… ngay trong panel\n")
+	e.printf("%s\n", bar)
+	e.printf("Cảnh báo: nếu không mở được panel, hãy mở cổng %d|80|443 và cổng SSH trên tường lửa\n", e.panelPort())
+	e.printf("          của nhà cung cấp (security group) và của máy chủ.\n")
+	if fp, err := e.certFingerprint(); err == nil {
+		e.printf("Lưu ý:    chứng chỉ panel là tự ký (SHA256 %s…): trình duyệt báo \"không an toàn\",\n", fp[:23])
+		e.printf("          bấm Nâng cao → Tiếp tục. Gắn tên miền + SSL thật sau trong panel.\n")
 	}
-	e.printf("Lệnh quản trị: itso default | itso status | itso doctor | itso help\n")
+	if !o.Restore {
+		e.printf("Tiếp theo: đăng nhập, bật MFA (bắt buộc với Super Admin), rồi cài Nginx/PHP/MariaDB, backup, SMTP… trong panel.\n")
+	}
+	e.printf("%s\nThời gian cài: %s\n", bar, e.now().Sub(started).Round(time.Second))
+	e.printf("Lệnh quản trị: gõ \"sudo itso\" để mở menu (như bt của aaPanel) · itso default · itso help\n")
 	return nil
 }
 

@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -32,6 +33,9 @@ var (
 const usage = `itso — quản trị ITSO Panel
 
 Dùng: itso [--root DIR --sandbox] <lệnh> [tùy chọn]
+
+  (không có lệnh)                                  menu số như "bt" của aaPanel; itso <số> chạy thẳng (vd. itso 14)
+  restart | stop | start | reload                  khởi động lại / dừng / bật / tải lại panel (website không bị ảnh hưởng)
 
   install [--release-dir D] [--port N] [--no-firewall] [--yes] [--dry-run] [--restore]
           [--admin-email E] [--admin-name N]   (mật khẩu: biến ITSO_ADMIN_PASSWORD, trống thì sinh ngẫu nhiên)
@@ -79,8 +83,12 @@ func run(ctx context.Context, args []string, out, errw io.Writer) int {
 	}
 	rest := g.Args()
 	if len(rest) == 0 {
-		fmt.Fprint(errw, usage)
-		return 2
+		// Như `bt`: gõ itso trên SSH hiện menu số. Không có terminal (script/pipe) → in hướng dẫn.
+		if f, ok := stdin.(*os.File); !ok || !isTerminal(f) {
+			fmt.Fprint(errw, usage)
+			return 2
+		}
+		rest = []string{"menu"}
 	}
 	cmd, rest := rest[0], rest[1:]
 	if *sandbox == (*root == "/") {
@@ -165,6 +173,16 @@ func installFlags(name string, args []string) (install.Options, error) {
 	if o.Role == install.RoleNode && o.Token == "" {
 		o.Token = os.Getenv("ITSO_JOIN_TOKEN")
 	}
+	if name == "install" && !o.Yes && !o.DryRun {
+		// Như aaPanel: trên terminal thì hỏi y/n (script/pipe không có terminal → giữ hành vi cũ: cần --yes).
+		if f, ok := stdin.(*os.File); ok && isTerminal(f) {
+			p := newPrompter(f, os.Stdout)
+			o.Confirm = func(q string) bool {
+				v, err := p.line(q)
+				return err == nil && strings.EqualFold(strings.TrimSpace(v), "y")
+			}
+		}
+	}
 	if name == "install" {
 		// Mật khẩu chỉ qua môi trường (không lộ trong ps/lịch sử shell như một cờ dòng lệnh).
 		o.AdminPassword = os.Getenv("ITSO_ADMIN_PASSWORD")
@@ -221,6 +239,20 @@ func dispatch(ctx context.Context, e *install.Env, cmd string, args []string) er
 	case "help":
 		fmt.Fprint(e.Out, usage)
 		return nil
+	case "menu":
+		if len(args) > 1 {
+			return errUsage
+		}
+		choice := ""
+		if len(args) == 1 {
+			choice = args[0]
+		}
+		return menuCmd(ctx, e, choice, e.Out)
+	case "restart", "stop", "start", "reload":
+		if len(args) != 0 {
+			return errUsage
+		}
+		return e.ServiceAction(ctx, cmd)
 	case "setup-code":
 		code, err := e.NewSetupCode()
 		if err != nil {
@@ -323,6 +355,9 @@ func dispatch(ctx context.Context, e *install.Env, cmd string, args []string) er
 		return errUsage
 	case "node":
 		return nodeCmd(ctx, e, args)
+	}
+	if _, err := strconv.Atoi(cmd); err == nil && len(args) == 0 {
+		return menuCmd(ctx, e, cmd, e.Out) // itso 14 = bt 14
 	}
 	return fmt.Errorf("%w: lệnh lạ %q", errUsage, cmd)
 }

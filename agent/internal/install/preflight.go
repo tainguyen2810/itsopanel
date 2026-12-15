@@ -45,6 +45,8 @@ type Options struct {
 	AdminEmail    string
 	AdminName     string
 	AdminPassword string
+	// Confirm (chỉ khi chạy trên terminal, không --yes): hỏi y/n như aaPanel thay vì dừng ở cảnh báo preflight.
+	Confirm func(question string) bool
 }
 
 // otherPanels: dấu hiệu panel khác đã cài (10 §3).
