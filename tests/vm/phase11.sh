@@ -51,7 +51,7 @@ fi
 
 ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
 LIB=/tmp/itso-vm11-panel_api.php
-as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups "$@"; }
+as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups env HOME=/tmp "$@"; } # tinker (psysh) cần HOME ghi được
 artisan() { as_itso $ART "$@" --no-interaction 2>&1; }
 api() {
   install -m 0644 "$VM_DIR/lib/panel_api.php" "$LIB"

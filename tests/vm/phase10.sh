@@ -56,7 +56,7 @@ trap 'write_report' EXIT
 
 ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
 LIB=/tmp/itso-vm10-panel_api.php
-as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups "$@"; }
+as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups env HOME=/tmp "$@"; } # tinker (psysh) cần HOME ghi được
 artisan() { as_itso $ART "$@" --no-interaction 2>&1; }
 # api <METHOD> <path từ /api/v1/admin> [body JSON] → {"status","body"}
 api() {

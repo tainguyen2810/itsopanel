@@ -49,7 +49,7 @@ trap 'kill "$PROBE" "$PPROBE" 2>/dev/null; write_report' EXIT
 # ------------------------------------------------------------ site account để đo gián đoạn
 ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
 LIB=/tmp/itso-vm12-panel_api.php
-as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups "$@"; }
+as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups env HOME=/tmp "$@"; } # tinker (psysh) cần HOME ghi được
 api() {
   install -m 0644 "$VM_DIR/lib/panel_api.php" "$LIB"
   VM_METHOD="$1" VM_PATH="/api/v1/admin$2" VM_BODY="${3:-{\}}" as_itso $ART tinker --no-interaction \
