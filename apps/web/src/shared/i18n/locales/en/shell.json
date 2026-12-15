@@ -11,7 +11,8 @@
       "hosting": "Hosting",
       "security": "Security & backup",
       "admin": "Administration",
-      "account": "Account"
+      "account": "Account",
+      "main": "Menu"
     },
     "dashboard": "Dashboard",
     "jobs": "Jobs",
@@ -42,10 +43,14 @@
     "registries": "Registries",
     "gitDeployments": "Git deploy",
     "imports": "Import from other panels",
-    "system": "System"
+    "system": "System",
+    "hosting": "Hosting",
+    "logs": "Logs",
+    "section": "Pages in {{name}}"
   },
   "topbar": {
     "search": "Search servers, accounts, websites…",
+    "searchShort": "Search",
     "searchShortcut": "Ctrl K",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",

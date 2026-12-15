@@ -5,29 +5,21 @@ import {
   CalendarClock,
   Container,
   Database,
-  FileClock,
   FolderOpen,
   Gauge,
+  ScrollText,
   Globe,
-  HardDriveDownload,
   KeyRound,
-  LayoutDashboard,
+  House,
   ListChecks,
-  Lock,
-  Network,
-  Package,
   Server,
   Settings,
   ShieldCheck,
   SquareTerminal,
-  UserCog,
   Users,
+  UserCog,
   Bell,
-  GitBranch,
-  Library,
   Blocks,
-  BadgeCheck,
-  Import,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -37,68 +29,122 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   badge?: number;
+  /**
+   * Trang con hiện thành thanh tab ngang ở đầu nội dung (bố cục kiểu aaPanel: menu trái phẳng,
+   * mỗi mục gom vài trang liên quan). Mục cha sáng khi route thuộc `key` của nó hoặc của con.
+   */
+  children?: { key: string; href: string }[];
 }
 
 export interface NavGroup {
-  key: 'overview' | 'infra' | 'hosting' | 'security' | 'admin' | 'account';
+  key: 'main' | 'overview' | 'infra' | 'hosting' | 'security' | 'admin' | 'account';
   items: NavItem[];
 }
 
-/** Theo docs/ui/sitemap.md mục A. `href` là đường dẫn đầy đủ (gồm basepath của entry). */
+/**
+ * Menu Admin phẳng theo thứ tự kiểu aaPanel (Trang chủ → Website → … → Cài đặt), không tiêu đề nhóm.
+ * Các trang ít dùng gom vào `children` (tab ngang) để menu trái gọn. `href` gồm basepath của entry.
+ */
 export const ADMIN_NAV: NavGroup[] = [
   {
-    key: 'overview',
+    key: 'main',
     items: [
-      { key: 'dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
-      { key: 'jobs', href: '/admin/jobs', icon: ListChecks },
-    ],
-  },
-  {
-    key: 'infra',
-    items: [
-      { key: 'servers', href: '/admin/servers', icon: Server, badge: 3 },
-      { key: 'docker', href: '/admin/compose-projects', icon: Container },
-      { key: 'registries', href: '/admin/docker/registries', icon: Library },
-    ],
-  },
-  {
-    key: 'hosting',
-    items: [
-      { key: 'packages', href: '/admin/hosting-packages', icon: Package },
-      { key: 'accounts', href: '/admin/hosting-accounts', icon: Boxes },
-      { key: 'websites', href: '/admin/websites', icon: Globe },
-      { key: 'databases', href: '/admin/databases', icon: Database },
-      { key: 'files', href: '/admin/files', icon: FolderOpen },
-      { key: 'sftp', href: '/admin/sftp', icon: KeyRound },
-      { key: 'ssl', href: '/admin/ssl', icon: Lock },
-      { key: 'dns', href: '/admin/dns', icon: Network },
-      { key: 'cron', href: '/admin/cron', icon: CalendarClock },
+      { key: 'dashboard', href: '/admin/dashboard', icon: House },
+      {
+        key: 'websites',
+        href: '/admin/websites',
+        icon: Globe,
+        children: [
+          { key: 'websites', href: '/admin/websites' },
+          { key: 'ssl', href: '/admin/ssl' },
+          { key: 'dns', href: '/admin/dns' },
+          { key: 'gitDeployments', href: '/admin/git-deployments' },
+          { key: 'imports', href: '/admin/imports' },
+        ],
+      },
       { key: 'wordpress', href: '/admin/wordpress', icon: Blocks },
-      { key: 'gitDeployments', href: '/admin/git-deployments', icon: GitBranch },
-      { key: 'imports', href: '/admin/imports', icon: Import },
-    ],
-  },
-  {
-    key: 'security',
-    items: [
-      { key: 'security', href: '/admin/security', icon: ShieldCheck },
-      { key: 'backups', href: '/admin/backups', icon: Archive },
-      { key: 'restores', href: '/admin/restores', icon: HardDriveDownload },
-    ],
-  },
-  {
-    key: 'admin',
-    items: [
-      { key: 'users', href: '/admin/users', icon: Users },
-      { key: 'roles', href: '/admin/roles', icon: UserCog },
+      { key: 'databases', href: '/admin/databases', icon: Database },
+      {
+        key: 'docker',
+        href: '/admin/compose-projects',
+        icon: Container,
+        children: [
+          { key: 'docker', href: '/admin/compose-projects' },
+          { key: 'registries', href: '/admin/docker/registries' },
+        ],
+      },
+      {
+        key: 'hosting',
+        href: '/admin/hosting-accounts',
+        icon: Boxes,
+        children: [
+          { key: 'accounts', href: '/admin/hosting-accounts' },
+          { key: 'packages', href: '/admin/hosting-packages' },
+        ],
+      },
+      { key: 'servers', href: '/admin/servers', icon: Server, badge: 3 },
       { key: 'monitoring', href: '/admin/monitoring', icon: Activity },
-      { key: 'audit', href: '/admin/audit-logs', icon: FileClock },
-      { key: 'notifications', href: '/admin/notifications', icon: Bell },
-      { key: 'settings', href: '/admin/settings', icon: Settings },
-      { key: 'system', href: '/admin/system/readiness', icon: BadgeCheck },
+      { key: 'security', href: '/admin/security', icon: ShieldCheck },
+      {
+        key: 'files',
+        href: '/admin/files',
+        icon: FolderOpen,
+        children: [
+          { key: 'files', href: '/admin/files' },
+          { key: 'sftp', href: '/admin/sftp' },
+        ],
+      },
+      {
+        key: 'logs',
+        href: '/admin/audit-logs',
+        icon: ScrollText,
+        children: [
+          { key: 'audit', href: '/admin/audit-logs' },
+          { key: 'notifications', href: '/admin/notifications' },
+        ],
+      },
+      { key: 'jobs', href: '/admin/jobs', icon: ListChecks },
+      {
+        key: 'users',
+        href: '/admin/users',
+        icon: Users,
+        children: [
+          { key: 'users', href: '/admin/users' },
+          { key: 'roles', href: '/admin/roles' },
+        ],
+      },
+      { key: 'cron', href: '/admin/cron', icon: CalendarClock },
+      {
+        key: 'backups',
+        href: '/admin/backups',
+        icon: Archive,
+        children: [
+          { key: 'backups', href: '/admin/backups' },
+          { key: 'restores', href: '/admin/restores' },
+        ],
+      },
+      {
+        key: 'settings',
+        href: '/admin/settings',
+        icon: Settings,
+        children: [
+          { key: 'settings', href: '/admin/settings' },
+          { key: 'system', href: '/admin/system/readiness' },
+        ],
+      },
     ],
   },
 ];
+
+/** Mục menu đang sáng cho một khóa route (khóa của mục hoặc của một trang con). */
+export function findNavItem(groups: NavGroup[], key: string): NavItem | undefined {
+  for (const g of groups) {
+    for (const it of g.items) {
+      if (it.key === key || it.children?.some((c) => c.key === key)) return it;
+    }
+  }
+  return undefined;
+}
 
 /** Theo sitemap mục B: chỉ chức năng của USER (không server, gói, user, firewall, Docker). */
 export const PORTAL_NAV: NavGroup[] = [

@@ -12,6 +12,8 @@ interface Props {
   /** Tự đổi màu theo ngưỡng (≥ warn: warning, ≥ danger: danger). */
   thresholds?: { warn: number; danger: number };
   size?: number;
+  /** Ẩn nhãn/dòng phụ dưới vòng (thẻ tự trình bày chữ bên cạnh); nhãn vẫn có cho screen reader. */
+  hideText?: boolean;
   className?: string;
 }
 
@@ -32,6 +34,7 @@ export function Gauge({
   tone = 'primary',
   thresholds,
   size = 112,
+  hideText = false,
   className,
 }: Props) {
   const v = Math.max(0, Math.min(100, value));
@@ -69,14 +72,21 @@ export function Gauge({
             className={cn(STROKE[effective], 'transition-[stroke-dashoffset] duration-500')}
           />
         </svg>
-        <span className="absolute inset-0 grid place-items-center text-xl font-semibold tabular-nums">
+        <span
+          className={cn(
+            'absolute inset-0 grid place-items-center font-semibold tabular-nums',
+            size < 96 ? 'text-md' : 'text-xl',
+          )}
+        >
           {Math.round(v)}%
         </span>
       </div>
-      <div className="text-center">
-        <p className="text-sm font-medium">{label}</p>
-        {detail && <p className="text-xs text-muted tabular-nums">{detail}</p>}
-      </div>
+      {!hideText && (
+        <div className="text-center">
+          <p className="text-sm font-medium">{label}</p>
+          {detail && <p className="text-xs text-muted tabular-nums">{detail}</p>}
+        </div>
+      )}
     </div>
   );
 }

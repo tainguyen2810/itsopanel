@@ -74,11 +74,19 @@ export function CommandPalette({ open, onOpenChange, groups, search, onNavigate 
     else window.location.assign(href);
   };
   const needle = fold(q.trim());
-  const pages = groups.flatMap((g) =>
-    g.items
-      .map((it) => ({ ...it, label: t(`nav.${it.key}` as 'nav.dashboard') }))
-      .filter((it) => needle === '' || fold(`${it.label} ${it.key}`).includes(needle)),
+  // Gồm cả trang con (tab ngang) để Ctrl+K vẫn tới thẳng Gói hosting, SSL, Vai trò…
+  const flat = groups.flatMap((g) =>
+    g.items.flatMap((it) => [
+      it,
+      ...(it.children ?? [])
+        .filter((c) => c.key !== it.key)
+        .map((c) => ({ ...c, icon: it.icon, badge: undefined })),
+    ]),
   );
+  const pages = flat
+    .filter((it, i) => flat.findIndex((x) => x.href === it.href) === i)
+    .map((it) => ({ ...it, label: t(`nav.${it.key}` as 'nav.dashboard') }))
+    .filter((it) => needle === '' || fold(`${it.label} ${it.key}`).includes(needle));
   const hits = debounced.length >= 2 ? (results.data ?? []).filter((g) => g.hits.length > 0) : [];
   const itemCls =
     'flex cursor-pointer items-center gap-2 rounded-sm px-2 py-2 text-base data-[selected=true]:bg-surface-hover';

@@ -49,7 +49,7 @@ test('tạo tài khoản qua wizard → job xong → xuất hiện trong danh s�
   await expect(page.getByRole('heading', { name: 'mktsale' })).toBeVisible();
   await expect(page.getByText('Hoạt động').first()).toBeVisible();
 
-  await nav(page).getByRole('link', { name: 'Tài khoản hosting' }).click();
+  await nav(page).getByRole('link', { name: 'Hosting' }).click();
   await expect(page.getByRole('link', { name: 'mktsale' })).toBeVisible();
   expect(errors).toEqual([]);
 });

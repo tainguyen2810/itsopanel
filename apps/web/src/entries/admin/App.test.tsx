@@ -37,7 +37,7 @@ describe('admin entry', () => {
       '/admin/servers',
     );
     expect(within(nav).getByRole('link', { current: 'page' })).toHaveTextContent('Bảng điều khiển');
-    expect(screen.getByRole('button', { name: /Tìm server/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Tìm server/ }).length).toBeGreaterThan(0);
     await waitFor(() =>
       expect(screen.getByTestId('status-API')).toHaveAttribute('data-state', 'ok'),
     );
