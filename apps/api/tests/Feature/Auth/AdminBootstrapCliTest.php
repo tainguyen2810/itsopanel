@@ -66,3 +66,33 @@ it('từ chối mật khẩu ngắn, email sai, thiếu --password-stdin', funct
     $this->artisan('itso:admin-bootstrap', ['--email' => 'a@itso.vn'])->assertFailed();
     expect(User::query()->where('realm', 'admin')->count())->toBe(0);
 });
+
+it('menu itso: đổi mật khẩu (stdin, không bắt đổi lại), đổi email, gỡ khóa đăng nhập', function () {
+    $u = User::factory()->superAdmin()->create(['email' => 'qt@example.vn']);
+    User::factory()->admin()->create(['email' => 'khac@example.vn']);
+
+    bootstrapStdin("mat-khau-moi-dai-2027\n");
+    $this->artisan('itso:admin-reset-password', ['--email' => 'qt@example.vn', '--password-stdin' => true])
+        ->expectsOutputToContain('Đã đổi mật khẩu cho qt@example.vn')->assertSuccessful();
+    expect(Hash::check('mat-khau-moi-dai-2027', $u->refresh()->password_hash))->toBeTrue()
+        ->and($u->must_change_password)->toBeFalse();
+    bootstrapStdin("ngan\n");
+    $this->artisan('itso:admin-reset-password', ['--email' => 'qt@example.vn', '--password-stdin' => true])->assertFailed();
+    expect(Hash::check('mat-khau-moi-dai-2027', $u->refresh()->password_hash))->toBeTrue();
+
+    $this->artisan('itso:admin-set-email', ['--email' => 'qt@example.vn', '--new-email' => 'Boss@Example.vn'])
+        ->expectsOutputToContain('qt@example.vn → boss@example.vn')->assertSuccessful();
+    expect($u->refresh()->email)->toBe('boss@example.vn')
+        ->and(AuditLog::query()->where('action', 'user.email_changed_cli')->exists())->toBeTrue();
+    $this->artisan('itso:admin-set-email', ['--email' => 'boss@example.vn', '--new-email' => 'khac@example.vn'])->assertFailed();
+    $this->artisan('itso:admin-set-email', ['--email' => 'boss@example.vn', '--new-email' => 'khong-hop-le'])->assertFailed();
+
+    $spa = $this->spa('admin');
+    $spa->get('/api/v1/auth/csrf')->assertNoContent();
+    for ($i = 0; $i < 6; $i++) {
+        $spa->post('/api/v1/auth/login', ['email' => 'boss@example.vn', 'password' => 'sai-mat-khau-'.$i]);
+    }
+    expect($spa->post('/api/v1/auth/login', ['email' => 'boss@example.vn', 'password' => 'mat-khau-moi-dai-2027'])->status())->toBe(429);
+    $this->artisan('itso:login-unlock')->expectsOutputToContain('Đã gỡ khóa đăng nhập')->assertSuccessful();
+    $spa->post('/api/v1/auth/login', ['email' => 'boss@example.vn', 'password' => 'mat-khau-moi-dai-2027'])->assertOk();
+});

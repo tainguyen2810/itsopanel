@@ -81,6 +81,12 @@ final class AdminBootstrapCommand extends Command
 
     private function readPassword(): string
     {
+        return self::stdinLine();
+    }
+
+    /** Một dòng từ stdin (mật khẩu do itso truyền vào, không qua argv). */
+    public static function stdinLine(): string
+    {
         $h = @fopen(self::$stdin, 'r');
         if ($h === false) {
             return '';
