@@ -28,9 +28,10 @@ final class SecurityBaseline
 
     /**
      * @param  list<string>  $allowlist  CIDR từ bước truy cập của wizard
+     * @param  bool  $firewall  false: không áp tường lửa (itso install, D-116: không có trình duyệt để xác nhận safe-apply)
      * @return array{baseline: Job, firewall: Job|null}
      */
-    public function apply(Server $s, User $actor, string $clientIp, array $allowlist): array
+    public function apply(Server $s, User $actor, string $clientIp, array $allowlist, bool $firewall = true): array
     {
         DB::transaction(function () use ($s, $allowlist, $actor, $clientIp): void {
             if (! FirewallRule::query()->where('server_id', $s->id)->where('scope', 'host')->exists()) {
@@ -52,7 +53,7 @@ final class SecurityBaseline
             ->step('fim.baseline', []), $actor);
         $this->audit->record('security.baseline', $s, ['jails' => count($d['jails'])], 'success', $s->id, $baseline->id, $actor);
         $fw = null;
-        if (app(SafeApply::class)->pending($s, 'firewall') === null) {
+        if ($firewall && app(SafeApply::class)->pending($s, 'firewall') === null) {
             $fw = $this->fw->apply($s, $actor, $clientIp, 300);
         }
 
