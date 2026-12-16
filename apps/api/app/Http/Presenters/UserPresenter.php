@@ -6,7 +6,9 @@ namespace App\Http\Presenters;
 
 use App\Auth\Access;
 use App\Auth\MfaService;
+use App\Auth\Realm;
 use App\Auth\SessionKeys;
+use App\Domain\Setup\Settings;
 use App\Models\ImpersonationSession;
 use App\Models\MfaCredential;
 use App\Models\User;
@@ -66,8 +68,21 @@ final class UserPresenter
             'permissions' => $this->permissions($u),
             'scopes' => $this->scopes($u),
             'mfa_verified_at' => is_string($mfaAt) ? $mfaAt : null,
+            'mfa_enrollment_required' => $this->enrollmentRequired($u),
             'impersonating' => $this->impersonator($request),
         ];
+    }
+
+    /** Hệ thống bắt user này bật MFA trước khi thao tác (RequireMfa): chưa bật MFA và setting bắt buộc đang bật. */
+    public function enrollmentRequired(User $u): bool
+    {
+        if ($this->mfa->enabled($u)) {
+            return false;
+        }
+
+        return $u->realm === Realm::PORTAL
+            ? Settings::get('security', 'portal_mfa_required') === true
+            : $u->roleKey() === 'SUPER_ADMIN' && Settings::get('security', 'admin_mfa_required') === true;
     }
 
     /** @return array{uuid: string, name: string, email: string}|null */

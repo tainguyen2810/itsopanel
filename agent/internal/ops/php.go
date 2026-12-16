@@ -178,6 +178,21 @@ func (d *Deps) phpPoolApply(ctx context.Context, env *envelope.Envelope) (map[st
 			return nil, opErr(err)
 		}
 	}
+	// Master PHP-FPM chạy dưới uid account nên phải đọc được cấu hình của chính nó (php-fpm -t bên dưới cũng vậy):
+	// /etc/itso/php và /<ver> chỉ cho đi qua (0711), thư mục account 0750 root:<gid account>, account khác không vào được.
+	acctOwner := platform.Owner{GID: int(usr.GID)}
+	for _, dc := range []struct {
+		p     string
+		mode  fs.FileMode
+		owner platform.Owner
+	}{
+		{phpConfBase, 0o711, platform.Owner{}}, {phpConfBase + "/" + ver, 0o711, platform.Owner{}},
+		{phpAcctDir(ver, u), 0o750, acctOwner}, {phpAcctDir(ver, u) + "/pool.d", 0o750, acctOwner},
+	} {
+		if _, err := d.FS.EnsureDir(dc.p, dc.mode, dc.owner); err != nil {
+			return nil, opErr(err)
+		}
+	}
 	// /run/itso/php 1733: mọi master (uid account) tạo được socket nhưng không liệt kê/xóa của nhau.
 	if _, err := d.FS.EnsureDir(phpRunDir, fs.ModeSticky|0o733, platform.Owner{}); err != nil {
 		return nil, opErr(err)
@@ -471,4 +486,12 @@ func (d *Deps) phpExtInstall(ctx context.Context, env *envelope.Envelope) (map[s
 	}
 	sort.Slice(exts, func(i, j int) bool { return exts[i] < exts[j] })
 	return toData(contracts.PHPExtInstallResult{Installed: exts, Changed: len(added) > 0})
+}
+
+// EnsurePHPRunDir tạo /run/itso/php (tmpfs, mất sau reboot) lúc agent khởi động. ExecStartPre của itso-php@ không tự
+// tạo được: systemd dựng mount namespace (ReadWritePaths=/run/itso/php) trước ExecStartPre nên pool lỗi 226/NAMESPACE
+// và mọi site PHP trả 502 (VM test 16/12/2026). itso-php@ chạy After= agent.
+func EnsurePHPRunDir(d *Deps) error {
+	_, err := d.FS.EnsureDir(phpRunDir, fs.ModeSticky|0o733, platform.Owner{})
+	return err
 }

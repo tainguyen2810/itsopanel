@@ -29,7 +29,7 @@ func WebsiteLifecycle(t *testing.T, h *Harness) {
 	h.Fail(contracts.OpFsSiteLayoutEnsure, map[string]any{"account": Acct("khac", 20002), "site_dir": "khac.vn"}, "not_found")
 	pool := map[string]any{"account": acct, "website_uuid": webWS, "site_dir": "lehoa.vn", "version": "8.3", "pm_max_children": 4,
 		"memory_limit": "128m", "max_execution_time": 30, "upload_max_filesize": "16m", "disable_functions": []any{"exec"}}
-	if d := h.OK(contracts.OpPHPPoolApply, pool); d["socket"] != "/run/itso/php/lehoa-01938a06.sock" || d["unit"] != "itso-php@8.3-lehoa.service" {
+	if d := h.OK(contracts.OpPHPPoolApply, pool); d["socket"] != "/run/itso/php/lehoa-06000002.sock" || d["unit"] != "itso-php@8.3-lehoa.service" {
 		t.Fatal(d)
 	}
 	if d := h.OK(contracts.OpPHPPoolApply, pool); d["changed"] != false {

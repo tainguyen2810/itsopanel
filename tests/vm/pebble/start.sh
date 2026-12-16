@@ -13,13 +13,14 @@ if [ "${ITSO_PEBBLE_VM:-0}" = 1 ]; then
   command -v docker >/dev/null 2>&1 || { echo "ITSO_PEBBLE_VM=1 cần Docker" >&2; exit 1; }
   docker rm -f itso-pebble itso-challtestsrv >/dev/null 2>&1 || true
   docker run -d --name itso-challtestsrv --network host "$CHALL_IMAGE" \
-    -defaultIPv4 127.0.0.1 -defaultIPv6 "" -dns01 127.0.0.1:8053 -http01 "" -https01 "" -tlsalpn01 "" -doh "" >/dev/null
+    -defaultIPv4 127.0.0.1 -defaultIPv6 "" -dnsserver 127.0.0.1:8053 -http01 "" -https01 "" -tlsalpn01 "" -doh "" >/dev/null
   CFG=$(mktemp -d)
   cat >"$CFG/pebble-config.json" <<'JSON'
 {"pebble": {"listenAddress": "0.0.0.0:14000", "managementListenAddress": "0.0.0.0:15000",
   "certificate": "test/certs/localhost/cert.pem", "privateKey": "test/certs/localhost/key.pem",
   "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": false,
-  "certificateValidityPeriod": 1728000}}
+  "certificateValidityPeriod": 1728000,
+  "profiles": {"default": {"description": "VM: 20 ngày để renew --days=30 thật sự gia hạn", "validityPeriod": 1728000}}}}
 JSON
   chmod 0755 "$CFG"
   chmod 0644 "$CFG/pebble-config.json"
@@ -51,4 +52,15 @@ done
 curl -fsS --cacert "$CA_TMP" https://localhost:14000/dir >/dev/null
 sudo install -d -m 0700 -o root -g root /etc/itso/acme
 sudo install -m 0644 -o root -g root "$CA_TMP" "$CA_DST"
+if [ "${ITSO_PEBBLE_VM:-0}" = 1 ] && [ -d /etc/itso ]; then
+  # cert.issue chỉ nhận directory "pebble" khi policy cục bộ bật acme_pebble (ADR 0016); CLI không có khóa này.
+  POL=/etc/itso/agent-policy.yaml
+  if ! sudo test -s "$POL"; then printf 'version: 1\nacme_pebble: true\n' | sudo tee "$POL" >/dev/null
+  elif sudo grep -q '^acme_pebble:' "$POL"; then sudo sed -i 's/^acme_pebble:.*/acme_pebble: true/' "$POL"
+  else echo 'acme_pebble: true' | sudo tee -a "$POL" >/dev/null; fi
+  sudo chown root:root "$POL" && sudo chmod 0600 "$POL"
+  # Pebble giữ tài khoản ACME trong RAM: chạy lại Pebble thì tài khoản lego cũ không còn (accountDoesNotExist).
+  sudo rm -rf /etc/itso/acme/pebble
+  sudo systemctl restart itso-agent
+fi
 echo "Pebble sẵn sàng ở https://localhost:14000/dir, CA: $CA_DST"

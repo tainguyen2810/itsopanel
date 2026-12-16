@@ -93,7 +93,7 @@ func (r *Root) RestoreTar(target string, src io.Reader, maxTotal int64, maxEntri
 			if err := x.mkdirs(name); err != nil {
 				return RestoreResult{}, err
 			}
-		case tar.TypeReg, tar.TypeRegA: //nolint:staticcheck // TypeRegA: tar cũ
+		case tar.TypeReg, '\x00': // '\x00' = TypeRegA (tar cũ, đã deprecated)
 			if h.Mode&0o7000 != 0 {
 				skip(name, "setuid") // vẫn khôi phục nội dung, chỉ bỏ bit đặc biệt
 			}

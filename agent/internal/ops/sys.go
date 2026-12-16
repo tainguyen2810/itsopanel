@@ -20,7 +20,16 @@ const HomeBase = "/home"
 
 // run chạy một lệnh trong bảng Bins. Lỗi khởi chạy (không có binary, ctx hủy) → OpError.
 func (d *Deps) run(ctx context.Context, bin string, args ...string) (platform.Result, error) {
+	var master string
+	var oldWorkers map[string]bool
+	reload := isNginxReload(bin, args) && d.FS.Root == "/"
+	if reload {
+		master, oldWorkers = nginxWorkers()
+	}
 	res, err := d.Run.Run(ctx, platform.Cmd{Bin: bin, Args: args})
+	if reload && err == nil && res.ExitCode == 0 {
+		waitNginxReload(master, oldWorkers)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return res, &registry.OpError{Code: "deadline_exceeded", Message: bin + ": " + ctx.Err().Error(), Retryable: true}

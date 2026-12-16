@@ -49,9 +49,9 @@ if [ "$MODE" = cleanup ]; then
 fi
 [ -S /run/itso/agent.sock ] || { echo "chưa có itso-agent (chạy run-all.sh --no-uninstall trước)" >&2; exit 2; }
 
-ART="frankenphp php-cli /opt/itso/current/api/artisan"
+ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
 LIB=/tmp/itso-vm11-panel_api.php
-as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups "$@"; }
+as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups env HOME=/tmp "$@"; } # tinker (psysh) cần HOME ghi được
 artisan() { as_itso $ART "$@" --no-interaction 2>&1; }
 api() {
   install -m 0644 "$VM_DIR/lib/panel_api.php" "$LIB"
@@ -92,8 +92,8 @@ SRV=$(jget "$(api GET '/servers?per_page=100')" "d['body']['data'][0]['uuid']")
 [ -n "$SRV" ] || { echo "không đọc được server từ panel" >&2; exit 2; }
 ACC=$(jget "$(api GET '/hosting-accounts?per_page=100')" "next((a['uuid'] for a in d['body']['data'] if a['server']['uuid']=='$SRV' and a['status']=='active'), '')")
 if [ -z "$ACC" ]; then
-  r=$(api GET '/hosting-packages?per_page=10'); pkg=$(b "$r" '["data"][0]["uuid"]')
-  r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm11\",\"primary_domain\":\"vm11.itso.test\",\"owner\":{\"name\":\"VM11\",\"email\":\"vm11@example.test\"}}")
+  pkg=$(vm_pkg); own=$(vm_owner vm11)
+  r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm11\",\"primary_domain\":\"vm11.vmtest.example.com\",\"owner_user_uuid\":\"$own\"}")
   [ "$(job_wait "$r" 300)" = succeeded ] && ACC=$(b "$r" '["resource"]["uuid"]')
 fi
 ACCN=$(jget "$(api GET "/hosting-accounts/$ACC")" 'd["body"]["data"]["username"]')
@@ -151,7 +151,7 @@ fi
 
 # ---------------------------------------------------------------- M3 uptime nginx thật
 SSL=none; [ "${ITSO_VM_ACME:-0}" = 1 ] && SSL=acme
-dom="up.vm11.itso.test"
+dom="up.vm11.vmtest.example.com"
 r=$(api POST /websites "{\"hosting_account_uuid\":\"$ACC\",\"primary_domain\":\"$dom\",\"type\":\"static\",\"ssl_mode\":\"$SSL\"}")
 s=$(job_wait "$r" 300); W=$(b "$r" '["resource"]["uuid"]')
 echo "127.0.0.1 $dom # itso-vm11" >>/etc/hosts
@@ -192,10 +192,10 @@ fi
 
 # ---------------------------------------------------------------- M5 webhook tới IP riêng bị chặn
 lit=$(api POST /notification-channels "{\"type\":\"webhook\",\"name\":\"VM11 literal\",\"config\":{\"url\":\"https://$PRIV_IP/hook\"},\"secret\":\"vm11-secret-0123456789abcdef\"}")
-echo "$PRIV_IP hook.vm11.itso.test # itso-vm11" >>/etc/hosts
+echo "$PRIV_IP hook.vm11.vmtest.example.com # itso-vm11" >>/etc/hosts
 nft add table inet itso_vm11 && nft add chain inet itso_vm11 out '{ type filter hook output priority 0; }' \
   && nft add rule inet itso_vm11 out ip daddr "$PRIV_IP" counter
-hk=$(api POST /notification-channels "{\"type\":\"webhook\",\"name\":\"VM11 private DNS\",\"config\":{\"url\":\"https://hook.vm11.itso.test/hook\"},\"secret\":\"vm11-secret-0123456789abcdef\"}")
+hk=$(api POST /notification-channels "{\"type\":\"webhook\",\"name\":\"VM11 private DNS\",\"config\":{\"url\":\"https://hook.vm11.vmtest.example.com/hook\"},\"secret\":\"vm11-secret-0123456789abcdef\"}")
 t=$(api POST "/notification-channels/$(b "$hk" '["data"]["uuid"]'):test")
 pk=$(nft list chain inet itso_vm11 out 2>/dev/null | grep -o 'packets [0-9]*' | awk '{print $2}')
 if [ "$(st "$lit")" = 422 ] && [ "$(st "$hk")" = 201 ] && [ "$(b "$t" '["data"]["state"]')" = blocked ] && [ "${pk:-1}" = 0 ]; then
@@ -203,7 +203,7 @@ if [ "$(st "$lit")" = 422 ] && [ "$(st "$hk")" = 201 ] && [ "$(b "$t" '["data"][
 else
   row M5 "webhook tới IP riêng" "422 + blocked + 0 gói" FAIL "literal $(st "$lit"); kênh $(st "$hk"); test $(b "$t" '["data"]["state"]'); packets $pk"
 fi
-sed -i '/hook.vm11.itso.test # itso-vm11$/d' /etc/hosts
+sed -i '/hook.vm11.vmtest.example.com # itso-vm11$/d' /etc/hosts
 nft delete table inet itso_vm11 2>/dev/null || true
 
 [ "$FAIL" -eq 0 ]

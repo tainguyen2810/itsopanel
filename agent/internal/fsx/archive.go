@@ -415,7 +415,7 @@ func (x *extractor) tarGz(f *os.File) error {
 			if err := x.mkdirs(name); err != nil {
 				return err
 			}
-		case tar.TypeReg, tar.TypeRegA: //nolint:staticcheck // TypeRegA: tar cũ
+		case tar.TypeReg, '\x00': // '\x00' = TypeRegA (tar cũ, đã deprecated)
 			if err := x.file(name, uint32(h.Mode)&0o777, tr, h.Size, 0); err != nil {
 				return err
 			}

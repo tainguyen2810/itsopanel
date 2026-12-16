@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Domain\Jobs\JobRunner;
+use App\Models\Job;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -15,7 +16,18 @@ final class RunJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public function __construct(public readonly int $jobId) {}
+    /**
+     * Thời gian tối đa worker chờ job này: theo timeout_sec của job (+5 phút cho bước cuối). Mặc định của queue:work là
+     * 60 giây: op agent dài (backup.run 2 GB của lượt chuyển account) bị worker giết giữa chừng, job kẹt "running"
+     * mãi (VM test 16/12/2026). retry_after của queue (config/queue.php) phải lớn hơn giá trị này.
+     */
+    public int $timeout;
+
+    public function __construct(public readonly int $jobId)
+    {
+        $sec = (int) (Job::query()->whereKey($jobId)->value('timeout_sec') ?? 3600);
+        $this->timeout = max(120, $sec + 300);
+    }
 
     public function handle(JobRunner $runner): void
     {

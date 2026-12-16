@@ -16460,6 +16460,7 @@ paths:
                   - '*'
                   scopes: []
                   mfa_verified_at: '2026-11-20T08:15:00+07:00'
+                  mfa_enrollment_required: false
                   impersonating: null
         '429':
           $ref: ./common.yaml#/components/responses/TooManyRequests
@@ -21157,6 +21158,7 @@ paths:
                   - '*'
                   scopes: []
                   mfa_verified_at: '2026-11-20T08:15:00+07:00'
+                  mfa_enrollment_required: false
                   impersonating: null
         '401':
           $ref: ./common.yaml#/components/responses/Unauthorized
@@ -21279,6 +21281,7 @@ paths:
                   - '*'
                   scopes: []
                   mfa_verified_at: '2026-11-20T08:15:00+07:00'
+                  mfa_enrollment_required: false
                   impersonating: null
         '429':
           $ref: ./common.yaml#/components/responses/TooManyRequests
@@ -21520,6 +21523,7 @@ paths:
                   - '*'
                   scopes: []
                   mfa_verified_at: '2026-11-20T08:15:00+07:00'
+                  mfa_enrollment_required: false
                   impersonating: null
         '401':
           $ref: ./common.yaml#/components/responses/Unauthorized

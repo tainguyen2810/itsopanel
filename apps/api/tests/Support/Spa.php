@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Auth\Realm;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -54,7 +55,10 @@ final class Spa
         }
         $res = $this->t->call($method, $uri, [], $this->jar, [], $server, $content);
         foreach ($res->headers->getCookies() as $c) {
-            if ($c->isCleared() || $c->getValue() === null || $c->getValue() === '') {
+            // Hết hạn so với giờ của test (travelTo), không phải time() thật: isCleared() của Symfony dùng time() nên
+            // test du hành về ngày đã qua (WordPressTest, 2026-11) mất cookie XSRF → 419.
+            $expired = $c->getExpiresTime() !== 0 && $c->getExpiresTime() < Carbon::now()->getTimestamp();
+            if ($expired || $c->getValue() === null || $c->getValue() === '') {
                 unset($this->jar[$c->getName()]);
             } else {
                 $this->jar[$c->getName()] = $c->getValue();

@@ -96,6 +96,9 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
+            // Phiên DB luôn UTC như app.timezone: cột timestamptz nhận chuỗi giờ không kèm múi, nên máy chủ đặt múi
+            // giờ khác UTC (vd. Asia/Ho_Chi_Minh, initdb lấy theo hệ thống) sẽ lưu lệch 7 giờ và mọi job hết hạn ngay.
+            'timezone' => 'UTC',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 

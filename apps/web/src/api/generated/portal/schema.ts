@@ -1987,6 +1987,7 @@ export interface components {
             }[];
             /** Format: date-time */
             mfa_verified_at: string | null;
+            mfa_enrollment_required: boolean;
             impersonating: components["schemas"]["UserRef"] | null;
         };
         CaptchaSolution: {
@@ -3406,6 +3407,7 @@ export interface operations {
                      *         ],
                      *         "scopes": [],
                      *         "mfa_verified_at": "2026-11-20T08:15:00+07:00",
+                     *         "mfa_enrollment_required": false,
                      *         "impersonating": {
                      *           "uuid": "01938a01-0001-7000-8000-000001000001",
                      *           "name": "Quản trị hệ thống",
@@ -3564,6 +3566,7 @@ export interface operations {
                      *         ],
                      *         "scopes": [],
                      *         "mfa_verified_at": "2026-11-20T08:15:00+07:00",
+                     *         "mfa_enrollment_required": false,
                      *         "impersonating": null
                      *       }
                      *     }
@@ -3706,6 +3709,7 @@ export interface operations {
                      *         ],
                      *         "scopes": [],
                      *         "mfa_verified_at": "2026-11-20T08:15:00+07:00",
+                     *         "mfa_enrollment_required": false,
                      *         "impersonating": null
                      *       }
                      *     }
@@ -3973,6 +3977,7 @@ export interface operations {
                      *         ],
                      *         "scopes": [],
                      *         "mfa_verified_at": "2026-11-20T08:15:00+07:00",
+                     *         "mfa_enrollment_required": false,
                      *         "impersonating": null
                      *       }
                      *     }

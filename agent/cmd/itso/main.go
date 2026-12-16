@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -33,13 +34,18 @@ const usage = `itso — quản trị ITSO Panel
 
 Dùng: itso [--root DIR --sandbox] <lệnh> [tùy chọn]
 
+  (không có lệnh)                                  menu số như "bt" của aaPanel; itso <số> chạy thẳng (vd. itso 14)
+  restart | stop | start | reload                  khởi động lại / dừng / bật / tải lại panel (website không bị ảnh hưởng)
+
   install [--release-dir D] [--port N] [--no-firewall] [--yes] [--dry-run] [--restore]
+          [--admin-email E] [--admin-name N]   (mật khẩu: biến ITSO_ADMIN_PASSWORD, trống thì sinh ngẫu nhiên)
           [--role all-in-one|control-plane|node] [--join https://CP:28444 --token T --ca-sha256 PIN]
   pki init | pki pin                               (control plane: CA nội bộ + chứng chỉ relay; in pin cho node)
   node status | node rejoin --token T --ca-sha256 PIN [--join URL] | node leave --yes
   preflight [--release-dir D] [--port N]
+  default                                          (in lại URL + tài khoản đăng nhập panel)
   status | doctor | url | setup-code | version
-  admin reset-password|reset-mfa <email>
+  admin reset-password|reset-mfa [email]           (bỏ trống email = Super Admin tạo lúc cài)
   policy get [khóa] | policy set <khóa> <on|off>   (khóa: terminal.root, terminal.record_user, docker, backup_forget, ops.<op>)
   allowlist reset                                  (xóa IP allowlist Admin khi tự khóa mình)
   update --release-dir D | rollback
@@ -77,8 +83,12 @@ func run(ctx context.Context, args []string, out, errw io.Writer) int {
 	}
 	rest := g.Args()
 	if len(rest) == 0 {
-		fmt.Fprint(errw, usage)
-		return 2
+		// Như `bt`: gõ itso trên SSH hiện menu số. Không có terminal (script/pipe) → in hướng dẫn.
+		if f, ok := stdin.(*os.File); !ok || !isTerminal(f) {
+			fmt.Fprint(errw, usage)
+			return 2
+		}
+		rest = []string{"menu"}
 	}
 	cmd, rest := rest[0], rest[1:]
 	if *sandbox == (*root == "/") {
@@ -154,12 +164,31 @@ func installFlags(name string, args []string) (install.Options, error) {
 		fs.StringVar(&o.Token, "token", "", "node: token join một lần (hoặc biến môi trường ITSO_JOIN_TOKEN)")
 		fs.StringVar(&o.CASHA256, "ca-sha256", "", "node: sha256 CA nội bộ (ghim trước khi gửi token)")
 		fs.BoolVar(&o.Offline, "offline", false, "cài không mạng: apt chỉ dùng repo cục bộ của install.sh --offline, tắt ACME")
+		fs.StringVar(&o.AdminEmail, "admin-email", os.Getenv("ITSO_ADMIN_EMAIL"), "email đăng nhập Super Admin (mặc định "+install.DefaultAdminEmail+")")
+		fs.StringVar(&o.AdminName, "admin-name", "", "tên hiển thị Super Admin")
 	}
 	if err := fs.Parse(args); err != nil {
 		return o, errUsage
 	}
 	if o.Role == install.RoleNode && o.Token == "" {
 		o.Token = os.Getenv("ITSO_JOIN_TOKEN")
+	}
+	if name == "install" && !o.Yes && !o.DryRun {
+		// Như aaPanel: trên terminal thì hỏi y/n (script/pipe không có terminal → giữ hành vi cũ: cần --yes).
+		if f, ok := stdin.(*os.File); ok && isTerminal(f) {
+			p := newPrompter(f, os.Stdout)
+			o.Confirm = func(q string) bool {
+				v, err := p.line(q)
+				return err == nil && strings.EqualFold(strings.TrimSpace(v), "y")
+			}
+		}
+	}
+	if name == "install" {
+		// Mật khẩu chỉ qua môi trường (không lộ trong ps/lịch sử shell như một cờ dòng lệnh).
+		o.AdminPassword = os.Getenv("ITSO_ADMIN_PASSWORD")
+		if err := install.ValidateAdmin(o); err != nil {
+			return o, err
+		}
 	}
 	if o.Port < 1024 || o.Port > 65535 {
 		return o, fmt.Errorf("--port phải trong 1024–65535")
@@ -210,6 +239,20 @@ func dispatch(ctx context.Context, e *install.Env, cmd string, args []string) er
 	case "help":
 		fmt.Fprint(e.Out, usage)
 		return nil
+	case "menu":
+		if len(args) > 1 {
+			return errUsage
+		}
+		choice := ""
+		if len(args) == 1 {
+			choice = args[0]
+		}
+		return menuCmd(ctx, e, choice, e.Out)
+	case "restart", "stop", "start", "reload":
+		if len(args) != 0 {
+			return errUsage
+		}
+		return e.ServiceAction(ctx, cmd)
 	case "setup-code":
 		code, err := e.NewSetupCode()
 		if err != nil {
@@ -217,7 +260,15 @@ func dispatch(ctx context.Context, e *install.Env, cmd string, args []string) er
 		}
 		fmt.Fprintf(e.Out, "Mã thiết lập: %s (hết hạn sau 60 phút, chỉ dùng một lần)\nURL: %s\n", code, e.URL())
 		return nil
+	case "default":
+		if len(args) != 0 {
+			return errUsage
+		}
+		return e.Default()
 	case "admin":
+		if len(args) == 1 {
+			return e.AdminReset(ctx, args[0], "")
+		}
 		if len(args) != 2 {
 			return errUsage
 		}
@@ -304,6 +355,9 @@ func dispatch(ctx context.Context, e *install.Env, cmd string, args []string) er
 		return errUsage
 	case "node":
 		return nodeCmd(ctx, e, args)
+	}
+	if _, err := strconv.Atoi(cmd); err == nil && len(args) == 0 {
+		return menuCmd(ctx, e, cmd, e.Out) // itso 14 = bt 14
 	}
 	return fmt.Errorf("%w: lệnh lạ %q", errUsage, cmd)
 }

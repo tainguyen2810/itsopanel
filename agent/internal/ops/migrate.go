@@ -361,6 +361,13 @@ func (d *Deps) migratePreflight(ctx context.Context, env *envelope.Envelope) (ma
 	if !ok && p.Enforce {
 		return nil, &registry.OpError{Code: "precondition_failed", Message: truncate("kiểm tra trước ở đích chặn: "+strings.Join(blocks, "; "), 1000)}
 	}
+	if p.Enforce {
+		// Chuyển lại vào đích sau một lượt đã hoàn tác: lượt cũ để account ở đích bị khóa (pool dừng, site bảo trì 503)
+		// → kiểm chứng HTTP của lượt mới lệch. Mở khóa cũ trước khi dựng lại (VM test 16/12/2026).
+		if err := d.releaseStaleTargetLocks(ctx, u, p.MigrationUUID); err != nil {
+			return nil, err
+		}
+	}
 	return toData(contracts.MigratePreflightResult{OK: ok, Checks: checks})
 }
 
@@ -696,6 +703,31 @@ type lockState struct {
 	Timers   []string `json:"timers"`
 	Groups   []string `json:"groups"`
 	Sites    []string `json:"sites"`
+}
+
+// releaseStaleTargetLocks mở khóa ở đích mà các lượt chuyển khác (đã hoàn tác) để lại cho account u.
+func (d *Deps) releaseStaleTargetLocks(ctx context.Context, u, current string) error {
+	names, err := d.FS.ReadDir(MigrationDir)
+	if err != nil {
+		return opErr(err)
+	}
+	for _, n := range names {
+		mig, isTarget := strings.CutSuffix(n, "-target.json")
+		if !isTarget || mig == current || !reUUIDStr(mig) {
+			continue
+		}
+		st, err := d.readState(mig, "target")
+		if err != nil {
+			return err
+		}
+		if st == nil || !st.Locked || st.Username != u {
+			continue
+		}
+		if _, err := d.unlockAccount(ctx, mig, "target", u); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func statePath(migration, role string) string {

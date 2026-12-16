@@ -44,7 +44,7 @@ done
 [ "$(id -u)" = 0 ] || { echo "cần root (VM test)" >&2; exit 2; }
 trap 'cleanup; write_report' EXIT
 
-ART="frankenphp php-cli /opt/itso/current/api/artisan"
+ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
 LIB=/tmp/itso-vm9-panel_api.php
 NFT=no
 
@@ -53,7 +53,7 @@ cleanup() {
   return 0
 }
 
-as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups "$@"; }
+as_itso() { setpriv --reuid=itso --regid="$(id -g itso)" --init-groups env HOME=/tmp "$@"; } # tinker (psysh) cần HOME ghi được
 artisan() { as_itso $ART "$@" --no-interaction 2>&1; }
 
 # api <METHOD> <path từ /api/v1/admin> [body JSON] → {"status","body"}
@@ -156,9 +156,10 @@ if [ "$MODE" = seed-wp ]; then
     # Dữ liệu lớn: file ngẫu nhiên 64 MiB (không nén được) tới MB.
     for i in $(seq 1 $((MB / 64))); do head -c $((64 << 20)) /dev/urandom >"$ROOT/wp-content/uploads/vm9/blob-$i.bin"; done
     chown -R "$U:$U" "/home/$U/sites/$DOM"
+    wpp=$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9) # install.php đòi admin_password2 trùng admin_password
     code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $DOM" --data-urlencode "weblog_title=VM9 $DOM" \
-      --data-urlencode "user_name=vm9admin" --data-urlencode "admin_password=$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)" \
-      --data-urlencode "admin_password2=x" --data-urlencode "pw_weak=1" --data-urlencode "admin_email=vm9@example.test" \
+      --data-urlencode "user_name=vm9admin" --data-urlencode "admin_password=$wpp" \
+      --data-urlencode "admin_password2=$wpp" --data-urlencode "pw_weak=1" --data-urlencode "admin_email=vm9@example.test" \
       --data-urlencode "blog_public=0" "http://127.0.0.1/wp-admin/install.php?step=2")
     home=$(page_code "$DOM" 127.0.0.1)
     size=$(du -sm "/home/$U/sites/$DOM" | cut -f1)
@@ -201,10 +202,10 @@ if [ "$MODE" = panel-1 ]; then
   fi
   # Account WordPress thử trên n1: user portal + gói đầu tiên + website PHP + DB có user.
   n1=$(jget "$(server_of "$N1N")" 'd["uuid"]')
-  U="wp$(date +%H%M%S | cut -c1-6)"; DOM="$U.vm9.itso.test"
-  ow=$(api POST /users "{\"realm\":\"portal\",\"name\":\"VM9 $U\",\"email\":\"$U@vm9.itso.test\",\"role\":\"USER\",\"send_invite\":false}")
+  U="wp$(date +%H%M%S | cut -c1-6)"; DOM="$U.vm9.vmtest.example.com"
+  ow=$(api POST /users "{\"realm\":\"portal\",\"name\":\"VM9 $U\",\"email\":\"$U@vm9.vmtest.example.com\",\"role\":\"USER\",\"send_invite\":false}")
   owu=$(b "$ow" '["data"]["uuid"]')
-  pk=$(b "$(api GET '/hosting-packages?per_page=10')" '["data"][0]["uuid"]')
+  pk=$(vm_pkg)
   ac=$(api POST /hosting-accounts "{\"owner_user_uuid\":\"$owu\",\"package_uuid\":\"$pk\",\"server_uuid\":\"$n1\",\"username\":\"$U\",\"primary_domain\":null}")
   AUUID=$(b "$ac" '["resource"]["uuid"]'); s_ac=$(job_wait "$(b "$ac" '["job"]["uuid"]')")
   ws=$(api POST /websites "{\"hosting_account_uuid\":\"$AUUID\",\"primary_domain\":\"$DOM\",\"type\":\"php\",\"ssl_mode\":\"none\"}")
@@ -282,7 +283,7 @@ j2=$(api POST "/servers/$n2/services/cron:restart" '{}'); ju2=$(b "$j2" '["job"]
 # Rút hạn chờ của job thứ hai xuống 30 s để thấy quá hạn → agent_unreachable (hạn mặc định 30 phút).
 artisan tinker --execute "App\Models\Job::query()->where('uuid','$ju2')->update(['agent_deadline_at'=>now()->addSeconds(30)]);" >/dev/null
 sleep 45; artisan itso:relay-sync >/dev/null
-f2=$(job_wait "$ju2" 120); e2=$(b "$(api GET "/jobs/$ju2")" '["data"].get("error_code")')
+f2=$(job_wait "$ju2" 120); e2=$(b "$(api GET "/jobs/$ju2")" '["data"].get("error", {}).get("code")')
 nft delete table inet itso_vm9 2>/dev/null; NFT=no
 f1=$(job_wait "$ju" 300)
 if [ "$w1" = waiting_agent ] && [ "$f1" = succeeded ] && [ "$f2" = failed ] && [ "$e2" = agent_unreachable ]; then
@@ -291,7 +292,8 @@ else
   row N2 "mất mạng node" "waiting_agent → succeeded; quá hạn → agent_unreachable" FAIL "job1 $w1→$f1; job2 $f2 ($e2)"
 fi
 
-# N6: thu hồi n2 (không còn account) → relay từ chối.
+# N6: thu hồi n2 (không còn account) → relay từ chối. VM9_NO_REVOKE=1: bỏ qua (chạy lại --panel-2 mà giữ node).
+if [ "${VM9_NO_REVOKE:-0}" = 1 ]; then row N6 "thu hồi node" "relay từ chối" SKIP "VM9_NO_REVOKE=1"; [ "$FAIL" -eq 0 ]; exit; fi
 rv=$(api POST "/servers/$n2:revoke" "{\"confirm_name\":\"$N2N\"}")
 sleep 10; artisan itso:relay-sync >/dev/null
 conn=$(jget "$(server_of "$N2N")" 'd["connection"]')

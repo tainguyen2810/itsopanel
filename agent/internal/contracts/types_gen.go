@@ -796,6 +796,8 @@ type BackupRestoreParams struct {
 	Mode           string              `json:"mode"`
 	Items          []BackupRestoreItem `json:"items"`
 	PreRestoreTags []BackupTag         `json:"pre_restore_tags"`
+	// Ghi đè website xong thì xóa bản bị thay (sites/<domain>.restore-<ts>). Lượt chuyển account dùng ở đích.
+	DiscardReplaced *bool `json:"discard_replaced,omitempty"`
 }
 
 // BackupRestoreResultSkippedItem được sinh từ schema.

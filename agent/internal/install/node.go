@@ -194,11 +194,13 @@ func stepNodeUsers(ctx context.Context, e *Env, _ Options, _ *Release) error {
 			}
 		}
 	}
-	return nil
+	return e.ensureHidePID(ctx)
 }
 
-// nodePackages: node chỉ cần công cụ cho agent; nginx/PHP/DB/restic cài qua op software.* theo role tag.
-var nodePackages = []string{"nftables", "acl", "quota", "ca-certificates"}
+// nodePackages: công cụ cho agent + restic (lõi: backup và chuyển account đọc/ghi repo restic trên mọi node; thiếu thì
+// chặng nguồn của lượt chuyển lỗi "Failed to find executable /usr/bin/restic", VM test 16/12/2026).
+// nginx/PHP/DB cài qua op software.* theo role tag.
+var nodePackages = []string{"nftables", "acl", "quota", "ca-certificates", "restic"}
 
 func stepNodePackages(ctx context.Context, e *Env, o Options, _ *Release) error {
 	return e.aptEnsure(ctx, o, nodePackages)
@@ -371,7 +373,9 @@ func (e *Env) Join(ctx context.Context, j JoinOptions) (string, error) {
 		}
 	}
 	relay := en.RelayURL
-	if relay == "" {
+	if relay == "" || (loopbackURL(relay) && !loopbackURL(base)) {
+		// Panel không đặt ITSO_RELAY_PUBLIC_URL thì suy ra từ Host của yêu cầu relay → panel (127.0.0.1):
+		// node không tới được địa chỉ đó, dùng lại URL --join đã kết nối được (VM test 16/12/2026).
 		relay = base
 	}
 	if err := e.writeJSON(ops.NodeIdentity, ops.NodeInfo{Role: RoleNode, ServerUUID: en.ServerUUID, RelayURL: relay}, 0o644, root); err != nil {
@@ -498,4 +502,14 @@ func (e *Env) NodeLeave(ctx context.Context, yes bool) error {
 	}
 	e.printf("Đã rời control plane (server_uuid %s). Dữ liệu hosting giữ nguyên; join lại bằng itso install --role node --join …\n", n.ServerUUID)
 	return nil
+}
+
+// loopbackURL: URL trỏ về chính máy (localhost, 127.0.0.0/8, ::1).
+func loopbackURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	return h == "localhost" || h == "::1" || strings.HasPrefix(h, "127.")
 }

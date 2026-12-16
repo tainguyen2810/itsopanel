@@ -64,7 +64,7 @@ DISABLED='["exec","shell_exec","system","passthru","proc_open","popen","pcntl_ex
 make_site() {
   local i="$1" u="$2" cert="${3:-}" id dom a res sock tls
   id=$(uuid_of "$i")
-  dom="site$i.vm5.itso.test"
+  dom="site$i.vm5.vmtest.example.com"
   a=$(acct "$u" "${UID_OF[$u]}")
   res=$(agent fs.site_layout.ensure "{\"account\":$a,\"site_dir\":\"$dom\"}")
   ok "$res" || { echo "layout: $(err "$res")"; return; }
@@ -91,7 +91,7 @@ done
 bad=""
 for i in $(seq 1 "$N"); do
   u=$(user_of "$i")
-  body=$(curl -s -H "Host: site$i.vm5.itso.test" http://127.0.0.1/)
+  body=$(curl -s -H "Host: site$i.vm5.vmtest.example.com" http://127.0.0.1/)
   [ "$body" = "uid=${UID_OF[$u]}" ] || bad+="site$i→'${body:0:40}'; "
 done
 dt=$(($(date +%s) - t0))
@@ -102,10 +102,10 @@ else
 fi
 
 # ---------------------------------------------------------------- W2 cô lập account qua PHP
-other="/home/itsod/sites/site2.vm5.itso.test/public/index.php"
-r1=$(curl -s -H "Host: site1.vm5.itso.test" "http://127.0.0.1/?f=$other" | tail -n1)
-r2=$(curl -s -H "Host: site1.vm5.itso.test" "http://127.0.0.1/?f=/etc/shadow" | tail -n1)
-r3=$(curl -s -H "Host: site1.vm5.itso.test" "http://127.0.0.1/?f=/home/itsoc/sites/site1.vm5.itso.test/public/index.php" | tail -n1)
+other="/home/itsod/sites/site2.vm5.vmtest.example.com/public/index.php"
+r1=$(curl -s -H "Host: site1.vm5.vmtest.example.com" "http://127.0.0.1/?f=$other" | tail -n1)
+r2=$(curl -s -H "Host: site1.vm5.vmtest.example.com" "http://127.0.0.1/?f=/etc/shadow" | tail -n1)
+r3=$(curl -s -H "Host: site1.vm5.vmtest.example.com" "http://127.0.0.1/?f=/home/itsoc/sites/site1.vm5.vmtest.example.com/public/index.php" | tail -n1)
 if [ "$r1" = DENIED ] && [ "$r2" = DENIED ] && [ "$r3" = READ ]; then
   row W2 "PHP của A đọc file của B, /etc/shadow" "DENIED (file của chính A vẫn đọc được)" PASS "B: $r1, shadow: $r2, của A: $r3"
 else
@@ -121,7 +121,7 @@ e=$(make_site "$K" itsoc)
 rm -f "$BROKEN"
 left=$(grep -rl "$(uuid_of "$K")" /etc/nginx 2>/dev/null | head -n3)
 still=0
-for i in $(seq 1 "$N"); do [ "$(http_code "site$i.vm5.itso.test")" = 200 ] && still=$((still + 1)); done
+for i in $(seq 1 "$N"); do [ "$(http_code "site$i.vm5.vmtest.example.com")" = 200 ] && still=$((still + 1)); done
 if [[ "$e" == vhost:\ config_test_failed* ]] && [ -z "$left" ] && [ "$still" = "$N" ] && nginx -t >/dev/null 2>&1; then
   row W3 "Áp vhost khi nginx -t lỗi" "config_test_failed, hoàn tác, $N site khác vẫn 200" PASS "${e:0:120}; không còn vhost mới; $still/$N site 200"
 else
@@ -133,15 +133,20 @@ agent php.pool.remove "{\"account\":$(acct itsoc 20101),\"website_uuid\":\"$(uui
 CERT=01938a98-0001-7000-8000-000000000001
 if [ -s /etc/itso/acme/pebble-ca.pem ] && curl -fsS --cacert /etc/itso/acme/pebble-ca.pem https://localhost:14000/dir >/dev/null 2>&1; then
   issue() {
-    agent cert.issue "{\"account\":$(acct itsoc 20101),\"website_uuid\":\"$(uuid_of 1)\",\"cert_uuid\":\"$CERT\",\"site_dir\":\"site1.vm5.itso.test\",\"domains\":[\"site1.vm5.itso.test\"],\"challenge\":\"http-01\",\"email\":\"ops@itso.test\",\"directory\":\"pebble\",\"renew\":$1}"
+    agent cert.issue "{\"account\":$(acct itsoc 20101),\"website_uuid\":\"$(uuid_of 1)\",\"cert_uuid\":\"$CERT\",\"site_dir\":\"site1.vm5.vmtest.example.com\",\"domains\":[\"site1.vm5.vmtest.example.com\"],\"challenge\":\"http-01\",\"email\":\"ops@vmtest.example.com\",\"directory\":\"pebble\",\"renew\":$1}"
   }
   res=$(issue false)
   if ok "$res"; then
     fp() { openssl x509 -in "/etc/itso/certs/$CERT/fullchain.pem" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2 | cut -c1-23; }
     s1=$(fp)
     e=$(make_site 1 itsoc "$CERT")
-    issuer=$(echo | openssl s_client -connect 127.0.0.1:443 -servername site1.vm5.itso.test 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null)
-    https=$(curl -sk -o /dev/null -w '%{http_code}' --resolve site1.vm5.itso.test:443:127.0.0.1 https://site1.vm5.itso.test/)
+    # nginx reload xong khi worker cũ còn phục vụ vài trăm ms: worker cũ chỉ có server mặc định (ssl_reject_handshake) → thử lại.
+    for _ in $(seq 1 10); do
+      issuer=$(echo | openssl s_client -connect 127.0.0.1:443 -servername site1.vm5.vmtest.example.com 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null)
+      https=$(curl -sk -o /dev/null -w '%{http_code}' --resolve site1.vm5.vmtest.example.com:443:127.0.0.1 https://site1.vm5.vmtest.example.com/)
+      [ "$https" = 200 ] && break
+      sleep 1
+    done
     res=$(issue true)
     s2=$(fp)
     if [ -z "$e" ] && [[ "$issuer" == *ebble* ]] && [ "$https" = 200 ] && ok "$res" && [ "$s1" != "$s2" ]; then
@@ -167,8 +172,8 @@ for i in $(seq 1 "$N"); do
   done
 done
 agent cert.remove "{\"account\":$(acct itsoc 20101),\"cert_uuid\":\"$CERT\"}" >/dev/null
-junk=$(grep -rlE '01938a99-|01938a98-|vm5\.itso\.test' /etc/nginx /etc/itso/php /etc/itso/certs /etc/systemd/system 2>/dev/null | head -n5)
-live=$(http_code site1.vm5.itso.test)
+junk=$(grep -rlE '01938a99-|01938a98-|vm5\.vmtest\.example\.com' /etc/nginx /etc/itso/php /etc/itso/certs /etc/systemd/system 2>/dev/null | head -n5)
+live=$(http_code site1.vm5.vmtest.example.com)
 if [ -z "$rmfail" ] && [ -z "$junk" ] && [ "$live" != 200 ] && nginx -t >/dev/null 2>&1; then
   row W5 "Xóa $N site" "không còn vhost/pool/chứng chỉ; nginx -t sạch" PASS "site1 sau khi xóa: HTTP $live; không còn file cấu hình nhắc tới site"
 else

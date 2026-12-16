@@ -260,18 +260,15 @@ func Classify(code int, stderr string) *Error {
 
 // Redact che phần user:password@ trong URL nếu có trong thông điệp.
 func Redact(s string) string {
-	out := s
-	for {
-		i := strings.Index(out, "://")
-		if i < 0 {
-			return out
-		}
-		rest := out[i+3:]
-		at := strings.IndexByte(rest, '@')
-		sp := strings.IndexAny(rest, " /\n\t")
-		if at < 0 || (sp >= 0 && sp < at) {
-			return out[:i+3] + Redact(rest)
-		}
-		return out[:i+3] + "***@" + Redact(rest[at+1:])
+	i := strings.Index(s, "://")
+	if i < 0 {
+		return s
 	}
+	rest := s[i+3:]
+	at := strings.IndexByte(rest, '@')
+	sp := strings.IndexAny(rest, " /\n\t")
+	if at < 0 || (sp >= 0 && sp < at) {
+		return s[:i+3] + Redact(rest)
+	}
+	return s[:i+3] + "***@" + Redact(rest[at+1:])
 }

@@ -78,8 +78,13 @@ func siteLogDir(u contracts.Username, siteDir string) string {
 // VhostPath là file vhost của website.
 func VhostPath(websiteUUID string) string { return VhostDir + "/itso-" + websiteUUID + ".conf" }
 
-// PoolKey là 8 ký tự hex đầu của website_uuid (tên pool, socket).
-func PoolKey(websiteUUID string) string { return strings.ReplaceAll(websiteUUID, "-", "")[:8] }
+// PoolKey là 8 ký tự hex CUỐI của website_uuid (tên pool, socket; schema nginx.vhost.apply giữ [0-9a-f]{8}).
+// Không lấy đầu: website_uuid là UUIDv7, 8 ký tự đầu là mốc thời gian (đổi ~65 giây một lần) nên 2 website tạo gần
+// nhau trong một account trùng pool (already_exists). 8 ký tự cuối là phần ngẫu nhiên.
+func PoolKey(websiteUUID string) string {
+	h := strings.ReplaceAll(websiteUUID, "-", "")
+	return h[len(h)-8:]
+}
 
 // PHPSocket là socket pool của website (D-68).
 func PHPSocket(u contracts.Username, websiteUUID string) string {
@@ -146,6 +151,66 @@ func (d *Deps) ensureSiteLayout(ctx context.Context, a contracts.Account, usr *p
 		}
 	}
 	return created, nil
+}
+
+// ensureWebReadable: nginx (www-data) đọc webroot ACME (HTTP-01) và trang tạm khóa nằm dưới /var/lib/itso (installer để
+// 0751: chỉ đi qua). Thư mục 0750 root + ACL u:www-data:r-x, kèm default ACL để file lego/agent tạo sau (umask 027 của
+// agent) vẫn đọc được. Không dùng setgid: unit agent có RestrictSUIDSGID. Account hosting không vào được.
+func (d *Deps) ensureWebReadable(ctx context.Context) error {
+	if err := d.FS.MkdirAll(acmeWebroot + "/.well-known"); err != nil {
+		return opErr(err)
+	}
+	for _, dc := range []struct {
+		p    string
+		mode fs.FileMode
+	}{
+		{acmeWebroot[:strings.LastIndex(acmeWebroot, "/")], 0o755}, {acmeWebroot, 0o750},
+		{acmeWebroot + "/.well-known", 0o750}, {acmeWebroot + "/.well-known/acme-challenge", 0o750}, {suspendedDir, 0o750},
+	} {
+		if _, err := d.FS.EnsureDir(dc.p, dc.mode, platform.Owner{}); err != nil {
+			return opErr(err)
+		}
+	}
+	for _, p := range []string{acmeWebroot, acmeWebroot + "/.well-known", acmeWebroot + "/.well-known/acme-challenge", suspendedDir} {
+		if err := d.ensureACL(ctx, p, "u:"+WebUser+":r-x"); err != nil {
+			return err
+		}
+	}
+	for _, p := range []string{acmeWebroot + "/.well-known/acme-challenge", suspendedDir} {
+		if err := d.ensureACL(ctx, p, "d:u:"+WebUser+":r-x"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// nginxCatchAll là server mặc định của nginx do agent quản lý: host không khớp website nào (kể cả website vừa xóa,
+// hay truy cập bằng IP) bị đóng kết nối thay vì nhận trang "Welcome to nginx" của gói Ubuntu.
+const nginxCatchAll = VhostDir + "/000-itso-default.conf"
+
+var nginxCatchAllConf = []byte(`# Sinh bởi itso-agent. Không sửa tay.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+    return 444;
+}
+`)
+
+// ensureNginxCatchAll gỡ site "default" của gói nginx (symlink tới sites-available/default) và đặt server mặc định 444.
+func (d *Deps) ensureNginxCatchAll() error {
+	if fi, err := d.FS.Lstat(VhostDir + "/default"); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		if _, err := d.FS.Remove(VhostDir + "/default"); err != nil {
+			return opErr(err)
+		}
+	}
+	if _, err := d.FS.WriteAtomic(nginxCatchAll, nginxCatchAllConf, 0o644, platform.Owner{}); err != nil {
+		return opErr(err)
+	}
+	return nil
 }
 
 // ---------- nginx.vhost.apply ----------
@@ -322,10 +387,14 @@ func (d *Deps) vhostApply(ctx context.Context, env *envelope.Envelope) (map[stri
 		}
 	}
 	// Thư mục dùng chung của mọi vhost.
-	for _, dir := range []string{VhostDir, acmeWebroot, suspendedDir} {
-		if err := d.FS.MkdirAll(dir); err != nil {
-			return nil, opErr(err)
-		}
+	if err := d.FS.MkdirAll(VhostDir); err != nil {
+		return nil, opErr(err)
+	}
+	if err := d.ensureWebReadable(ctx); err != nil {
+		return nil, err
+	}
+	if err := d.ensureNginxCatchAll(); err != nil {
+		return nil, err
 	}
 	if _, err := d.FS.WriteAtomic(suspendedDir+"/itso-suspended.html", suspendedHTML, 0o644, platform.Owner{}); err != nil {
 		return nil, opErr(err)

@@ -27,10 +27,12 @@ const (
 	OptDir      = "/opt/itso"
 	ReleasesDir = "/opt/itso/releases"
 	CurrentLink = "/opt/itso/current"
+	CLILink     = "/usr/local/bin/itso"
 	EtcDir      = "/etc/itso"
 	VarDir      = "/var/lib/itso"
 	LogDir      = "/var/log/itso"
 	BackupDir   = "/var/backups/itso"
+	PGDumpDir   = "/var/backups/itso/db"
 	StateFile   = "/var/lib/itso/install-state.json"
 	SetupFile   = "/var/lib/itso/setup-code.json"
 	PanelFile   = "/etc/itso/panel.json"
@@ -69,6 +71,8 @@ type Env struct {
 	AfterStep func(step string) error
 	// IP trả địa chỉ in trong URL (mặc định: IPv4 đầu tiên không phải loopback).
 	IP func() string
+	// admin: kết quả bước admin của lần chạy này (in ở cuối itso install; mật khẩu chỉ giữ trong bộ nhớ).
+	admin *adminResult
 }
 
 func (e *Env) now() time.Time {
@@ -211,5 +215,27 @@ func (e *Env) as(name string) (*platform.Cred, error) {
 	if g == 0 {
 		g = u
 	}
-	return &platform.Cred{UID: uint32(u), GID: uint32(g)}, nil //nolint:gosec // uid hệ thống < 2^31
+	return &platform.Cred{UID: uint32(u), GID: uint32(g), Groups: e.groupsOf(name, g)}, nil //nolint:gosec // uid hệ thống < 2^31
+}
+
+// groupsOf: group chính + các group phụ có name trong danh sách thành viên (/etc/group). Không đặt thì lệnh chạy dưới
+// itso mất group itso-redis: artisan itso:reconcile của panel-restore-apply lỗi Redis "Permission denied".
+func (e *Env) groupsOf(name string, primary int) []uint32 {
+	gs := []uint32{uint32(primary)} //nolint:gosec // gid hệ thống < 2^31
+	for _, l := range strings.Split(e.readFile("/etc/group"), "\n") {
+		f := strings.Split(l, ":")
+		if len(f) < 4 || f[3] == "" {
+			continue
+		}
+		n, err := strconv.Atoi(f[2])
+		if err != nil || n == primary {
+			continue
+		}
+		for _, m := range strings.Split(f[3], ",") {
+			if m == name {
+				gs = append(gs, uint32(n)) //nolint:gosec // gid hệ thống < 2^31
+			}
+		}
+	}
+	return gs
 }

@@ -44,6 +44,7 @@ var Bins = map[string]string{
 	"psql":             "/usr/bin/psql",
 	"pg_restore":       "/usr/bin/pg_restore",
 	"frankenphp":       "/opt/itso/current/bin/frankenphp",
+	"mount":            "/usr/bin/mount", // chỉ installer: remount /proc hidepid (install/proc.go)
 	// Website (Phase 5, D-67…D-69). Chỉ PHP 8.3 (kho Ubuntu 24.04).
 	"nginx":      "/usr/sbin/nginx",
 	"php-fpm8.3": "/usr/sbin/php-fpm8.3",
@@ -93,7 +94,12 @@ type Cmd struct {
 }
 
 // Cred là uid/gid để hạ quyền tiến trình con.
-type Cred struct{ UID, GID uint32 }
+type Cred struct {
+	UID, GID uint32
+	// Groups: group phụ (rỗng → giữ hành vi cũ, không đặt group phụ). Lệnh của installer chạy dưới user hệ thống
+	// cần group phụ của user đó (itso → itso-redis, itso-agent-clients), VM test G6 16/12/2026.
+	Groups []uint32
+}
 
 func (c Cmd) String() string {
 	s := strings.Join(append([]string{c.Bin}, c.Args...), " ")
@@ -153,6 +159,20 @@ func (c *capped) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// outsideSandbox: lệnh chạy script của gói (postinst) nên không được thừa hưởng sandbox của itso-agent.service
+// (RestrictSUIDSGID chặn chmod u+s và openat2, ProtectKernelTunables chặn sysctl…): mariadb-server, pure-ftpd… cài lỗi.
+// Chạy qua systemd-run thành unit tạm thời ngoài sandbox, vẫn đợi xong và lấy stdout/stderr, exit code như cũ.
+var outsideSandbox = map[string]bool{"apt-get": true}
+
+// AptLockTimeout: apt-get đợi khóa dpkg tối đa 10 phút (apt ≥ 1.9).
+const AptLockTimeout = "DPkg::Lock::Timeout=600"
+
+func outsideArgs(path string, args []string) []string {
+	a := []string{"--quiet", "--wait", "--pipe", "--collect", "--service-type=exec", "--slice=itso-maint.slice",
+		"--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=LANG=C.UTF-8", "--setenv=LC_ALL=C.UTF-8", "--", path}
+	return append(a, args...)
+}
+
 // ExecRunner chạy lệnh thật (máy Ubuntu 24.04).
 type ExecRunner struct{}
 
@@ -162,12 +182,25 @@ func (ExecRunner) Run(ctx context.Context, c Cmd) (Result, error) {
 	if err != nil {
 		return Result{ExitCode: -1}, err
 	}
-	cmd := exec.CommandContext(ctx, path, c.Args...)
+	args := c.Args
+	if c.Bin == "apt-get" {
+		// Hai job cùng server (vd. cài nginx và PHP song song) gọi apt-get cùng lúc: chờ khóa dpkg thay vì lỗi
+		// "Could not get lock /var/lib/dpkg/lock-frontend" (VM test 16/12/2026).
+		args = append([]string{"-o", AptLockTimeout}, args...)
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
+	if outsideSandbox[c.Bin] && c.As == nil && os.Geteuid() == 0 {
+		cmd = exec.CommandContext(ctx, Bins["systemd-run"], outsideArgs(path, args)...)
+	}
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "DEBIAN_FRONTEND=noninteractive"}
 	cmd.Env = append(cmd.Env, c.Env...)
 	cmd.Dir = "/"
 	if c.As != nil {
-		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: c.As.UID, Gid: c.As.GID, NoSetGroups: true}}
+		cr := &syscall.Credential{Uid: c.As.UID, Gid: c.As.GID, NoSetGroups: true}
+		if len(c.As.Groups) > 0 {
+			cr.NoSetGroups, cr.Groups = false, c.As.Groups
+		}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: cr}
 	}
 	var out, errb capped
 	cmd.Stdout, cmd.Stderr = &out, &errb

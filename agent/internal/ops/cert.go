@@ -250,8 +250,8 @@ func (d *Deps) certIssue(ctx context.Context, env *envelope.Envelope) (map[strin
 	if _, err := d.lookupAccount(p.Account); err != nil {
 		return nil, err
 	}
-	if err := d.FS.MkdirAll(acmeWebroot); err != nil {
-		return nil, opErr(err)
+	if err := d.ensureWebReadable(ctx); err != nil {
+		return nil, err
 	}
 	if err := d.FS.MkdirAll("/etc/itso"); err != nil {
 		return nil, opErr(err)

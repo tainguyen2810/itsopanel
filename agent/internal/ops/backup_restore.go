@@ -81,6 +81,9 @@ func (d *Deps) backupRestore(ctx context.Context, env *envelope.Envelope) (map[s
 		Mode           string            `json:"mode"`
 		Items          []json.RawMessage `json:"items"`
 		PreRestoreTags []string          `json:"pre_restore_tags"`
+
+		// DiscardReplaced: ghi đè xong thì xóa bản cũ (sites/<domain>.restore-<ts>); lượt chuyển account dùng ở đích.
+		DiscardReplaced bool `json:"discard_replaced"`
 	}
 	if err := decode(env, &p); err != nil {
 		return nil, err
@@ -169,7 +172,7 @@ func (d *Deps) backupRestore(ctx context.Context, env *envelope.Envelope) (map[s
 	for _, it := range items {
 		switch it.Kind {
 		case "website":
-			if err := d.restoreWebsite(ctx, r, &p.Account, p.SnapshotID, p.RestoreUUID, it.SiteDir, p.Mode, ts, p.PreRestoreTags, &res); err != nil {
+			if err := d.restoreWebsite(ctx, r, &p.Account, p.SnapshotID, p.RestoreUUID, it.SiteDir, p.Mode, ts, p.PreRestoreTags, p.DiscardReplaced, &res); err != nil {
 				return nil, err
 			}
 		case "database":
@@ -288,7 +291,7 @@ func stagingTar(w io.Writer, src string) error {
 // restoreWebsite (ADR 0032 §3–4): luôn giải vào sites/<domain>.restore-<ts>; ghi đè = snapshot pre-restore của bản
 // đang chạy rồi hoán đổi nguyên tử (bản cũ giữ ở .restore-<ts>).
 func (d *Deps) restoreWebsite(ctx context.Context, r *resticRun, a *contracts.Account, snap, restoreUUID, site, mode, ts string,
-	tags []string, res *contracts.BackupRestoreResult) error {
+	tags []string, discard bool, res *contracts.BackupRestoreResult) error {
 	cur := "sites/" + site
 	target := cur + ".restore-" + ts
 	home := homeOf(a.Username)
@@ -319,6 +322,35 @@ func (d *Deps) restoreWebsite(ctx context.Context, r *resticRun, a *contracts.Ac
 	}
 	if _, err := d.callFS(ctx, fsReq{acct: *a, op: op, params: params}); err != nil {
 		return err
+	}
+	// Cây site giải từ tar không mang ACL của nginx (www-data đi qua thư mục site, đọc public/): thiếu thì website trả
+	// 404 sau khi khôi phục. Áp lại bố cục như fs.site_layout.ensure.
+	usr, err := d.lookupAccount(*a)
+	if err != nil {
+		return err
+	}
+	if _, err := d.ensureSiteLayout(ctx, *a, usr, site); err != nil {
+		return err
+	}
+	// File giải nén không mang ACL nên file 0640 (www-data đọc nhờ ACL kế thừa từ public/) trả 403 sau khi khôi phục
+	// (VM test G4 16/12/2026). Cấp lại r-X cho www-data trên public/: setfacl chạy dưới UID account (chủ file), -P không
+	// theo symlink; symlink do account cài cũng chỉ trỏ được tới file account có quyền đổi ACL.
+	pub := home + "/" + cur + "/public"
+	if fi, err := d.FS.Lstat(pub); err == nil && fi.IsDir() {
+		acl, err := d.runAs(ctx, platform.Cred{UID: uint32(usr.UID), GID: uint32(usr.GID)}, "setfacl", "-R", "-P", "-m", "u:"+WebUser+":rX,d:u:"+WebUser+":rX", pub)
+		if err != nil {
+			return err
+		}
+		if acl.ExitCode != 0 {
+			return &registry.OpError{Code: "dependency_unavailable", Message: "setfacl public/: " + strings.TrimSpace(string(acl.Stderr))}
+		}
+	}
+	if discard && exists {
+		// Ở đích của lượt chuyển, bản bị thay là bản đồng bộ trước đó (nguồn vẫn còn): giữ lại thì mỗi lượt nhân đôi
+		// dung lượng site trong quota account (VM test 16/12/2026: quota_exceeded khi chuyển lại sau hoàn tác).
+		if _, err := d.callFS(ctx, fsReq{acct: *a, op: "delete", params: map[string]any{"paths": []string{target}}}); err != nil {
+			return err
+		}
 	}
 	res.RestoredPaths = append(res.RestoredPaths, contracts.RelPath(cur))
 	return nil

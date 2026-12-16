@@ -94,7 +94,7 @@ func newEnv(t *testing.T) *env {
 
 // reads là lệnh chỉ đọc; còn lại là lệnh ghi (test idempotent: lần 2 không có lệnh ghi).
 func isRead(line string) bool {
-	for _, p := range []string{"getfacl ", "systemctl is-active ", "systemctl is-enabled ", "dpkg-query ", "findmnt ", "repquota "} {
+	for _, p := range []string{"getfacl ", "systemctl is-active ", "systemctl is-enabled ", "dpkg-query ", "findmnt ", "repquota ", "quotaon -p "} {
 		if strings.HasPrefix(line, p) {
 			return true
 		}
@@ -269,6 +269,14 @@ func TestQuotaGolden(t *testing.T) {
 	u = rep["usage"].([]any)[0].(map[string]any)
 	if u["disk_mb"].(float64) < 3 || u["inodes"].(float64) < 6 {
 		t.Fatalf("soft mode phải đo được file 3 MB: %v", u)
+	}
+
+	// Mount có usrjquota nhưng kernel chưa bật quota (thiếu module quota_v2): vẫn là soft, không báo "kernel".
+	e.sim.Mount = "/ ext4 rw,relatime,usrjquota=aquota.user,jqfmt=vfsv1"
+	e.sim.QuotaOff = true
+	d = e.h.OK(contracts.OpQuotaApply, map[string]any{"account": ct.Acct("lehoa", 20001), "limits": ct.Limits()})
+	if d["applied"] != false || d["mode"] != "soft" {
+		t.Fatal("quota kernel chưa bật mà vẫn báo kernel:", d)
 	}
 }
 

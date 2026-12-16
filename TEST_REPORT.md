@@ -2,6 +2,30 @@
 
 > Cập nhật cuối mỗi prompt và cuối mỗi Phase. Ghi lệnh chạy thật và kết quả thật.
 
+## 2026-12-15 — Cài một lệnh như aaPanel (D-116, ADR 0061) — nhánh `claude/project-thread-9y5fhg` (trên `fix/installer-writable-storage`)
+
+Môi trường: container cloud Ubuntu 24.04, Go 1.24, PHP 8.4, PostgreSQL 16 + Redis cục bộ, Node/pnpm.
+
+| Bộ test | Lệnh | Kết quả |
+|---|---|---|
+| Agent + installer (race) | `cd agent && go test -race ./...` | PASS (mới: `TestAdminBootstrapOptions`, `TestPanelControl`, `TestInstallConfirm`, `cmd/itso TestMenu`; sửa `TestInstallIdempotentAndResumable`, `TestInstallRestoreMode`) |
+| Menu `sudo itso` trên terminal thật (pty qua `script`) | `/tmp/itso --sandbox --root /tmp/sbx` nhập `0`; nhập `5` + 2 mật khẩu khác nhau | PASS: hiện menu số; mật khẩu không hiện khi gõ; báo "hai lần nhập không khớp" |
+| MFA khuyến nghị (D-116 sửa) | `pest` toàn bộ sau đổi `admin_mfa_required` mặc định tắt, `/auth/me.mfa_enrollment_required` | 559/560, chỉ còn lỗi có sẵn `Phase10/WordPressTest` 419 |
+| Contracts / codegen | `make contracts && make codegen`, `make contracts-check`, `make codegen-check` | PASS |
+| Web sau đổi MFA | `pnpm lint` · `pnpm test` | PASS · 638/638 |
+| Lệnh artisan menu | `pest tests/Feature/Auth/AdminBootstrapCliTest.php` (đổi mật khẩu stdin, đổi email, gỡ khóa đăng nhập 429 → 200) | PASS 4/4 |
+| Lệnh tạo Super Admin | `pest tests/Feature/Auth/AdminBootstrapCliTest.php tests/Feature/Auth/AdminResetCliTest.php tests/Feature/Phase4/SetupWizardTest.php` | PASS 11/11 |
+| Pest toàn bộ | `php vendor/bin/pest` (PG 16 + Redis) | 557/558; 1 FAIL có sẵn trên nhánh gốc: `Phase10/WordPressTest` "tự cập nhật…" 419 (test du hành tới ngày cố định 2026-11, CSRF hết hạn), không liên quan |
+| Pint / PHPStan file đổi | `pint --test`, `phpstan analyse` | PASS |
+| Web | `pnpm lint` (eslint, prettier, tsc, i18n 3719 key vi = en) · `pnpm test` | PASS · 638/638 |
+| install.sh | `make test-installer` | PASS 20/20 |
+| Caddyfile đường vào bí mật | Caddy 2.8.4 thật với bản Caddyfile (php_server thay bằng respond): `/admin/` không cookie → 404; `/<entrance>/` → 302 `/admin/` + `Set-Cookie itso_entrance` ; cookie đúng → 200; cookie sai/thêm ký tự → 404; `/portal/`, `/api/` không đổi | PASS |
+| Chặn exec | `make no-exec` | PASS |
+| Unit systemd | `make units-check` | FAIL có sẵn trên nhánh gốc: `itso-agent.service` exposure 5.1 > 5.0 (không đổi unit ở đây) |
+
+**Chưa kiểm:** cài thật trên VM (thêm hàng V7 vào `tests/vm/run-all.sh`); chạy qua máy của người dùng.
+**Test bị bỏ qua:** không.
+
 ## 2026-12-14 — Chạy toàn bộ test tự động trên `main` + sửa test phụ thuộc ngày — nhánh `claude/project-thread-sexzk2`
 
 Người dùng yêu cầu chạy toàn bộ test tự động trước khi kiểm thử VM/VPS. Lượt đầu trên `main` (`147cf0c`): `make check` **19 PASS · 1 SKIP · 3 FAIL** (1 655 s). Cả 3 lỗi do test, không phải do tính năng:

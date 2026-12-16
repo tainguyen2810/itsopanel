@@ -3,6 +3,7 @@ package install_test
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -66,8 +67,10 @@ func TestPanelRestoreApply(t *testing.T) {
 		t.Fatal(err, r.out.String())
 	}
 	w = strings.Join(r.writes(), "\n")
-	order := []string{"[uid=110] pg_dump --cluster 16/itso -Fc -f /var/backups/itso/pre-restore/", "artisan down", "systemctl stop itso.target",
-		"[uid=110] pg_restore --cluster 16/itso --clean --if-exists --single-transaction --no-owner --role=itso --exit-on-error -d itso",
+	order := []string{"[uid=110] pg_dump --cluster 16/itso -Fc -f ", "artisan down", "systemctl stop itso.target",
+		"CREATE DATABASE itso_restore OWNER itso",
+		"[uid=110] pg_restore --cluster 16/itso --single-transaction --no-owner --role=itso --exit-on-error -d itso_restore",
+		"ALTER DATABASE itso RENAME TO itso_prev", "ALTER DATABASE itso_restore RENAME TO itso", "DROP DATABASE itso_prev",
 		"artisan migrate --force", "systemctl start itso.target", "artisan itso:reconcile", "artisan itso:dr-restore --start", "artisan up"}
 	at := 0
 	for _, want := range order {
@@ -111,11 +114,31 @@ func TestInstallRestoreMode(t *testing.T) {
 	if sc.Mode != "restore" || !strings.Contains(r.out.String(), "Khôi phục từ backup") {
 		t.Fatal(sc, r.out.String())
 	}
-	// Cài thường: không có mode.
+	if string(must(r.fs.ReadFile(install.PolicyFile))) != install.RestorePolicy {
+		t.Fatal("--restore phải bật panel.restore trong policy agent (mặc định tắt) để wizard khôi phục chạy được")
+	}
+	if strings.Contains(strings.Join(r.writes(), "\n"), "itso:admin-bootstrap") || strings.Contains(r.out.String(), "Mật khẩu:") {
+		t.Fatal("--restore không tạo Super Admin mới (khôi phục cùng dữ liệu panel)", r.out.String())
+	}
+	// Cài thường (D-116): không sinh mã thiết lập, không qua wizard.
 	r2 := installed(t)
-	var sc2 install.SetupCode
-	_ = json.Unmarshal(must(r2.fs.ReadFile(install.SetupFile)), &sc2)
-	if sc2.Mode != "" || strings.Contains(string(must(r2.fs.ReadFile(install.SetupFile))), "mode") {
-		t.Fatal(sc2)
+	if r2.fs.Exists(install.SetupFile) || strings.Contains(r2.out.String(), "Mã thiết lập") || r2.fs.Exists(install.PolicyFile) {
+		t.Fatal(r2.out.String())
+	}
+}
+
+// Backup không có agent-policy.yaml: policy của máy cài --restore (bật panel.restore) bị gỡ, agent về mặc định.
+func TestPanelRestoreApplyResetsRestorePolicy(t *testing.T) {
+	r := installed(t)
+	stage(t, r)
+	if err := os.Remove(r.fs.Root + stagedDir + "/etc/itso/agent-policy.yaml"); err != nil {
+		t.Fatal(err)
+	}
+	put(t, r.fs.Root, install.PolicyFile, install.RestorePolicy)
+	if err := r.e.PanelRestoreApply(context.Background(), stagedDir); err != nil {
+		t.Fatal(err, r.out.String())
+	}
+	if r.fs.Exists(install.PolicyFile) {
+		t.Fatal("policy bật panel.restore phải bị gỡ sau khi áp")
 	}
 }

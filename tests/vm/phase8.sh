@@ -36,7 +36,7 @@ trap 'cleanup; write_report' EXIT
 
 ok() { [ "$(jget "$1" 'd["body"]["ok"]')" = True ]; }
 err() { jget "$1" 'd["body"]["error"]["code"] + ": " + d["body"]["error"]["message"][:160]'; }
-code() { jget "$1" 'd["body"].get("error",{}).get("code","ok")'; }
+code() { jget "$1" '(d["body"].get("error") or {}).get("code","ok")'; } # error: null khi ok
 data() { jget "$1" "d['body']['data']$2"; }
 uuid() { cat /proc/sys/kernel/random/uuid; }
 pw() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-32; }
@@ -46,7 +46,7 @@ LIMITS='{"disk_mb":3000,"inode_limit":50000,"cpu_percent":100,"ram_mb":512,"task
 VERSION="0.1.0-alpha"
 SRV=$(cat /etc/itso/server-uuid 2>/dev/null || uuid)
 A=itsoh; AU=20401; AJ=$(acct $A $AU); AUUID=$(uuid)
-SITE=$(uuid); DOM=bk.vm8.itso.test
+SITE=$(uuid); DOM=bk.vm8.vmtest.example.com
 SITE_ROOT="/home/$A/sites/$DOM"
 DB="${A}_bk"
 REST_PORT=18000
@@ -92,8 +92,8 @@ if [ "$MODE" = dr-source ]; then
   bk=$(agent backup.run "{\"repo\":$R,\"kind\":\"panel\",\"account\":null,\"website_uuid\":null,\"site_dir\":null,\"databases\":[],\"excludes\":[],\"tags\":[\"itso\",\"type:panel\",\"manual\"],\"age_recipient\":\"$RCP\",\"meta\":$(meta null)}" --timeout 1800)
   if ok "$init" && ok "$bk"; then
     sid=$(data "$bk" '["snapshot_id"]')
-    printf 'REPO_UUID=%s\nREPO_PATH=%s\nREPO_PASSWORD=%s\nDEST=%s\nSNAPSHOT=%s\n' "$RU" "$RP" "$PW" "$DEST" "$sid" >"$KD/kit.env"
-    sudo -u postgres psql -d itso -tAc "select count(*) from hosting_accounts where status in ('active','suspended')" >"$KD/accounts" 2>/dev/null
+    printf 'REPO_UUID=%q\nREPO_PATH=%q\nREPO_PASSWORD=%q\nDEST=%q\nSNAPSHOT=%q\n' "$RU" "$RP" "$PW" "$DEST" "$sid" >"$KD/kit.env"
+    sudo -u postgres psql --cluster 16/itso -d itso -tAc "select count(*) from hosting_accounts where deleted_at is null and lifecycle_state in ('active','suspended')" >"$KD/accounts" 2>/dev/null
     tar -C / -cf /root/itso-dr-kit.tar "${KD#/}" "var/backups/itso/repos/$RP" && chmod 0600 /root/itso-dr-kit.tar
     row B6a "DR nguồn: backup panel (age) + gói khôi phục" "snapshot type:panel; gói /root/itso-dr-kit.tar" PASS "snapshot ${sid:0:8}, $(stat -c %s /root/itso-dr-kit.tar) byte; chép sang VM2 rồi chạy --dr-target"
   else
@@ -112,13 +112,13 @@ if [ "$MODE" = dr-target ]; then
   pr=$(agent panel.restore "{\"repo\":$R,\"snapshot_id\":\"$SNAPSHOT\",\"age_identity\":\"$(grep -o 'AGE-SECRET-KEY-1[0-9A-Z]*' /root/itso-dr-kit/age.key)\",\"apply_delay_sec\":10}" --timeout 1800)
   st=""
   for _ in $(seq 1 120); do
-    st=$(python3 -c 'import json;print(json.load(open("/var/lib/itso/restore/last-apply.json")).get("status",""))' 2>/dev/null)
+    st=$(python3 -c 'import json;d=json.load(open("/var/lib/itso/restore/last-apply.json")); print("ok" if d.get("ok") else "fail: "+str(d.get("error",""))[:200])' 2>/dev/null)
     [ -n "$st" ] && [ "$(stat -c %Y /var/lib/itso/restore/last-apply.json)" -ge "$t0" ] && break
     st=""; sleep 5
   done
   want=$(cat /root/itso-dr-kit/accounts 2>/dev/null | tr -d ' ')
-  have=$(sudo -u postgres psql -d itso -tAc "select count(*) from hosting_accounts where status in ('active','suspended')" 2>/dev/null | tr -d ' ')
-  ART="frankenphp php-cli /opt/itso/current/api/artisan"
+  have=$(sudo -u postgres psql --cluster 16/itso -d itso -tAc "select count(*) from hosting_accounts where deleted_at is null and lifecycle_state in ('active','suspended')" 2>/dev/null | tr -d ' ')
+  ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
   dry=$(setpriv --reuid=itso --regid="$(id -g itso)" --init-groups $ART itso:dr-restore --dry-run --no-interaction 2>&1 | tail -n3)
   stat_ok=no; itso status >/dev/null 2>&1 && stat_ok=yes
   if ok "$pr" && [ "$st" = ok ] && [ -n "$want" ] && [ "$want" = "$have" ] && [ "$stat_ok" = yes ]; then
@@ -148,6 +148,9 @@ echo "<h1>ITSO VM8 $(date -Is)</h1>" >"$SITE_ROOT/public/index.html"
 head -c 2000000 /dev/urandom >"$SITE_ROOT/public/assets/blob.bin"
 for i in $(seq 1 50); do echo "trang $i" >"$SITE_ROOT/public/assets/p$i.txt"; done
 chown -R $A:$A "$SITE_ROOT"
+# Như panel: tạo bố cục site (ACL www-data, thư mục log /var/log/itso/sites/<user>/<site>) trước vhost, không thì nginx -t lỗi.
+sl=$(agent fs.site_layout.ensure "{\"account\":$AJ,\"site_dir\":\"$DOM\"}")
+ok "$sl" || b0+="site_layout: $(err "$sl"); "
 vh=$(agent nginx.vhost.apply "{\"account\":$AJ,\"website_uuid\":\"$SITE\",\"site_dir\":\"$DOM\",\"type\":\"static\",\"server_names\":[\"$DOM\"],\"document_root\":\"public\",\"php_socket\":null,\"tls\":null,\"client_max_body_size\":\"16m\",\"extra_headers\":{},\"suspended\":false,\"redirect_names\":[],\"http2\":true,\"proxy_port\":null,\"redirects\":[]}")
 ok "$vh" || b0+="vhost: $(err "$vh"); "
 if [ -z "$b0" ] && [ "$(hit /)" = 200 ]; then
@@ -199,10 +202,10 @@ fi
 RR=""
 if [ -n "$REST_BIN" ]; then
   install -d -m 0700 "$REST_DIR" "$REST_DIR/tls"
-  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj "/CN=rest.vm8.itso.test" \
-    -addext "subjectAltName=DNS:rest.vm8.itso.test" -keyout "$REST_DIR/tls/key.pem" -out "$REST_DIR/tls/cert.pem" 2>/dev/null
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj "/CN=rest.vm8.vmtest.example.com" \
+    -addext "subjectAltName=DNS:rest.vm8.vmtest.example.com" -keyout "$REST_DIR/tls/key.pem" -out "$REST_DIR/tls/cert.pem" 2>/dev/null
   cp "$REST_DIR/tls/cert.pem" /usr/local/share/ca-certificates/itso-vm8-rest.crt && update-ca-certificates >/dev/null 2>&1
-  grep -q rest.vm8.itso.test /etc/hosts || echo "127.0.0.1 rest.vm8.itso.test" >>/etc/hosts
+  grep -q rest.vm8.vmtest.example.com /etc/hosts || echo "127.0.0.1 rest.vm8.vmtest.example.com" >>/etc/hosts
   RPW=$(pw)
   htpasswd -B -b -c "$REST_DIR/.htpasswd" "$REST_USER" "$RPW" >/dev/null 2>&1
   "$REST_BIN" --path "$REST_DIR/data" --listen "127.0.0.1:$REST_PORT" --append-only --private-repos \
@@ -210,7 +213,7 @@ if [ -n "$REST_BIN" ]; then
     >/var/log/itso-vm8-rest.log 2>&1 &
   REST_PID=$!
   sleep 2
-  RDEST="{\"type\":\"rest\",\"destination_uuid\":\"$(uuid)\",\"url\":\"https://rest.vm8.itso.test:$REST_PORT/$REST_USER\",\"user\":\"$REST_USER\",\"password\":\"$RPW\"}"
+  RDEST="{\"type\":\"rest\",\"destination_uuid\":\"$(uuid)\",\"url\":\"https://rest.vm8.vmtest.example.com:$REST_PORT/$REST_USER\",\"user\":\"$REST_USER\",\"password\":\"$RPW\"}"
   dt=$(agent backup.destination.test "{\"destination\":$RDEST}")
   RR=$(repo_json "$(uuid)" "itso/$SRV/acct-$AUUID" "$RDEST" "$(pw)")
   ri=$(agent backup.repo.init "{\"repo\":$RR}")
@@ -222,7 +225,7 @@ if [ -n "$REST_BIN" ]; then
   if ok "$ri" && ok "$b3" && ! ok "$fg" && [ "$n3a" = "$n3b" ] && [ "$n3a" != "?" ]; then
     row B3 "rest-server --append-only" "backup ok; forget bằng credential panel bị từ chối; snapshot còn" PASS "test.append_only=$(data "$dt" '["append_only"]'); forget → $(code "$fg"); snapshot $n3a → $n3b"
   else
-    row B3 "rest-server append-only" "forget thất bại" FAIL "test=$(code "$dt") init=$(code "$ri") run=$(code "$b3") forget=$(code "$fg") snap $n3a/$n3b $(ok "$b3" || err "$b3")"
+    row B3 "rest-server append-only" "forget thất bại" FAIL "test=$(code "$dt") init=$(code "$ri") run=$(code "$b3") forget=$(code "$fg") snap $n3a/$n3b $(ok "$ri" || err "$ri") $(ok "$b3" || err "$b3")"
   fi
 else
   row B3 "rest-server append-only" "forget thất bại" SKIP "không cài được rest-server (apt rest-server / restic-rest-server); cài tay bản phát hành rồi chạy lại"
@@ -243,7 +246,13 @@ if [ -n "$RR" ] && ok "$b3"; then
   cut4=$(cat /root/itso-vm8-b4.json)
   nft delete table inet itso_vm8 && NFT_RULE=no
   n4b=$(count_snaps "$RR" type:files)
-  re=$(run_files "$RR" --timeout 1800)
+  # Lần bị cắt có thể còn chạy trong agent (restic đang retry/bị dừng ở deadline) sau khi client đã thôi chờ: agent trả
+  # repo_locked (retryable) cho tới khi lần đó kết thúc. Panel tự thử lại job retryable; ở đây chờ tối đa 15 phút.
+  for _ in $(seq 1 30); do
+    re=$(run_files "$RR" --timeout 1800)
+    [ "$(code "$re")" = repo_locked ] || break
+    sleep 30
+  done
   n4c=$(count_snaps "$RR" type:files)
   if ! ok "$cut4" && [ "$n4a" = "$n4b" ] && ok "$re" && [ "$n4c" = "$((n4a + 1))" ]; then
     row B4 "Mất mạng giữa chừng tới đích" "op lỗi, không ghi nhận snapshot; lần sau chạy tiếp xong" PASS "lần cắt → $(code "$cut4"); snapshot $n4a → $n4b → $n4c; lần sau thêm $(data "$re" '["data_added_bytes"]' 2>/dev/null) byte"

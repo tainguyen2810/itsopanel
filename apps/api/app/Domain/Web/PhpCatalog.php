@@ -18,7 +18,8 @@ final class PhpCatalog
         'soap', 'sqlite3', 'xml', 'zip'];
 
     /** Extension cài kèm khi cài PHP (wizard bước 4, PHP Manager). */
-    public const BASE_EXTENSIONS = ['curl', 'intl', 'mbstring', 'opcache', 'xml', 'zip'];
+    // mysql (mysqli/pdo_mysql) và gd: WordPress và phần lớn CMS PHP cần; thiếu thì site báo "Requirements Not Met" (VM test 16/12/2026).
+    public const BASE_EXTENSIONS = ['curl', 'gd', 'intl', 'mbstring', 'mysql', 'opcache', 'xml', 'zip'];
 
     public static function supported(string $v): bool
     {

@@ -40,6 +40,13 @@ type Options struct {
 	Join     string
 	Token    string
 	CASHA256 string
+	// D-116: Super Admin tạo ngay khi cài (không qua wizard web). Email mặc định DefaultAdminEmail; mật khẩu
+	// chỉ nhận qua biến môi trường ITSO_ADMIN_PASSWORD (không qua argv), trống thì sinh ngẫu nhiên.
+	AdminEmail    string
+	AdminName     string
+	AdminPassword string
+	// Confirm (chỉ khi chạy trên terminal, không --yes): hỏi y/n như aaPanel thay vì dừng ở cảnh báo preflight.
+	Confirm func(question string) bool
 }
 
 // otherPanels: dấu hiệu panel khác đã cài (10 §3).
@@ -209,6 +216,10 @@ func (e *Env) quotaMode(ctx context.Context) string {
 	for _, o := range strings.Split(f[2], ",") {
 		k, _, _ := strings.Cut(o, "=")
 		if k == "usrquota" || k == "usrjquota" || k == "uquota" || k == "quota" {
+			// Có option nhưng kernel chưa bật (thiếu module quota_v2, chưa quotaon) thì không chặn ghi.
+			if q := e.try(ctx, "quotaon", "-p", "-u", f[0]); strings.Contains(string(q.Stdout)+string(q.Stderr), "is off") {
+				return "soft"
+			}
 			return "kernel"
 		}
 	}

@@ -60,7 +60,7 @@ func errf(code, f string, a ...any) error {
 }
 
 func socketOf(u contracts.Username, ws contracts.UUID) string {
-	return "/run/itso/php/" + string(u) + "-" + strings.ReplaceAll(string(ws), "-", "")[:8] + ".sock"
+	return "/run/itso/php/" + string(u) + "-" + strings.ReplaceAll(string(ws), "-", "")[len(strings.ReplaceAll(string(ws), "-", ""))-8:] + ".sock"
 }
 
 func (s *webStore) siteLayout(_ context.Context, env *envelope.Envelope) (map[string]any, error) {

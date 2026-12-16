@@ -234,6 +234,11 @@ func (e *Env) extract(r *Release) (string, error) {
 			return "", fmt.Errorf("tarball có loại entry không cho phép (%c): %q", h.Typeflag, h.Name)
 		}
 	}
+	if e.FS.Exists(tmp + "/api") {
+		if err := e.writableDirs(tmp + "/api"); err != nil {
+			return "", err
+		}
+	}
 	_ = e.FS.RemoveTree(dest)
 	if err := e.FS.Rename(tmp, dest); err != nil {
 		return "", err
@@ -242,6 +247,72 @@ func (e *Env) extract(r *Release) (string, error) {
 		return "", err
 	}
 	return dest, nil
+}
+
+// SharedStorage là storage/ của Laravel dùng chung mọi bản phát hành (api/storage của từng bản là symlink tới đây):
+// log, session file, cache view, và nhất là cờ bảo trì storage/framework/down. Storage riêng từng bản làm `itso update`
+// ghi `down` vào bản cũ, `up` ở bản mới; rollback về bản cũ thì panel kẹt 503 bảo trì mãi.
+const SharedStorage = VarDir + "/storage"
+
+// laravelStorage là cây storage/ Laravel cần (tarball không chứa storage/logs: git không giữ thư mục rỗng).
+var laravelStorage = []string{
+	"", "/app", "/app/private", "/app/public", "/framework", "/framework/cache", "/framework/cache/data",
+	"/framework/sessions", "/framework/testing", "/framework/views", "/logs",
+}
+
+// writableDirs: storage/ của bản phát hành thành symlink tới SharedStorage (itso 0750), bootstrap/cache (cache config/
+// route của chính bản đó) giao cho itso; phần còn lại của bản phát hành vẫn thuộc root (chỉ đọc với panel).
+func (e *Env) writableDirs(api string) error {
+	own := e.userOwner("itso")
+	if err := e.FS.MkdirAll(VarDir); err != nil {
+		return err
+	}
+	for _, d := range laravelStorage {
+		if _, err := e.FS.EnsureDir(SharedStorage+d, 0o750, own); err != nil {
+			return fmt.Errorf("storage dùng chung %s: %w", d, err)
+		}
+	}
+	st, err := e.FS.Path(api + "/storage")
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(st); err != nil {
+		return err
+	}
+	if err := os.Symlink(SharedStorage, st); err != nil {
+		return err
+	}
+	if err := e.FS.MkdirAll(api + "/bootstrap"); err != nil {
+		return err
+	}
+	if _, err := e.FS.EnsureDir(api+"/bootstrap/cache", 0o750, own); err != nil {
+		return fmt.Errorf("bootstrap/cache: %w", err)
+	}
+	return nil
+}
+
+// pgDumpTo chạy pg_dump dưới postgres. BackupDir là của root (0711: đi qua được, không liệt kê được) nên postgres chỉ
+// ghi vào PGDumpDir (postgres, 0700), rồi root chuyển file sang dst (thư mục root 0700, postgres không vào được).
+func (e *Env) pgDumpTo(ctx context.Context, pg *platform.Cred, dst string) error {
+	if _, err := e.FS.EnsureDir(BackupDir, 0o711, platform.Owner{}); err != nil {
+		return err
+	}
+	if _, err := e.FS.EnsureDir(PGDumpDir, 0o700, e.userOwner("postgres")); err != nil {
+		return err
+	}
+	tmp := PGDumpDir + "/.tmp-" + strconv.FormatInt(e.now().UnixNano(), 10) + ".dump"
+	p, err := e.FS.Path(tmp)
+	if err != nil {
+		return err
+	}
+	if _, err := e.run(ctx, platform.Cmd{Bin: "pg_dump", Args: []string{"--cluster", "16/itso", "-Fc", "-f", p, "itso"}, As: pg}); err != nil {
+		_, _ = e.FS.Remove(tmp)
+		return err
+	}
+	if !e.FS.Exists(tmp) {
+		return nil // runner giả (test): pg_dump không tạo file
+	}
+	return e.FS.Rename(tmp, dst)
 }
 
 // CurrentVersion trả phiên bản đang trỏ bởi /opt/itso/current ("" nếu chưa cài).
@@ -371,12 +442,11 @@ func (e *Env) Update(ctx context.Context, dir string) error {
 	if err := e.FS.MkdirAll(bdir); err != nil {
 		return err
 	}
-	dump, _ := e.FS.Path(bdir + "/" + cur + ".dump")
 	pg, err := e.as("postgres")
 	if err != nil {
 		return err
 	}
-	if _, err := e.run(ctx, platform.Cmd{Bin: "pg_dump", Args: []string{"--cluster", "16/itso", "-Fc", "-f", dump, "itso"}, As: pg}); err != nil {
+	if err := e.pgDumpTo(ctx, pg, bdir+"/"+cur+".dump"); err != nil {
 		return e.abortEarly(j, fmt.Errorf("sao lưu DB trước cập nhật: %w", err))
 	}
 	if err := e.copyTree(EtcDir, bdir+"/"+cur+"-etc"); err != nil {

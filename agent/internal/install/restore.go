@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -21,6 +22,9 @@ const RestoreResultFile = "/var/lib/itso/restore/last-apply.json"
 
 // keepOnRestore: file /etc/itso giữ bản của máy mới (mật khẩu DB/Redis, khóa agent, TLS, địa chỉ panel). itso.env chỉ
 // lấy APP_KEY từ bản cũ để giải được dữ liệu đã mã hóa (credential đích, mật khẩu repo, khóa age).
+// RestorePolicy: chính sách agent của máy cài --restore (chỉ thêm panel.restore so với mặc định).
+const RestorePolicy = "version: 1\nops:\n  panel.restore: true\n"
+
 var keepOnRestore = map[string]bool{"itso.env": true, "agent.key": true, "redis.conf": true, "panel.json": true}
 
 var stagedDirRe = regexp.MustCompile(`^` + RestoreRoot + `/panel-[0-9]{8}T[0-9]{6}Z$`)
@@ -37,7 +41,7 @@ type RestoreResult struct {
 }
 
 // PanelRestoreApply (itso panel-restore-apply, chạy bởi unit tạm do op panel.restore hẹn): sao lưu DB/cấu hình hiện
-// tại → maintenance → dừng itso.target → pg_restore một transaction → /etc/itso (trừ file của máy mới, APP_KEY cũ)
+// tại → maintenance → dừng itso.target → pg_restore một transaction vào DB tạm rồi đổi tên → /etc/itso (trừ file của máy mới, APP_KEY cũ)
 // → migrate → chạy lại dịch vụ → itso:reconcile → itso:dr-restore --start → hết maintenance. Lỗi trước khi đổi
 // cấu hình: DB không đổi (single transaction), dịch vụ được bật lại.
 func (e *Env) PanelRestoreApply(ctx context.Context, dir string) (err error) {
@@ -75,7 +79,7 @@ func (e *Env) PanelRestoreApply(ctx context.Context, dir string) (err error) {
 	if err := e.FS.MkdirAll(bdir); err != nil {
 		return err
 	}
-	if _, err := e.run(ctx, platform.Cmd{Bin: "pg_dump", Args: []string{"--cluster", "16/itso", "-Fc", "-f", bdir + "/itso.dump", "itso"}, As: pg}); err != nil {
+	if err := e.pgDumpTo(ctx, pg, bdir+"/itso.dump"); err != nil {
 		return fmt.Errorf("sao lưu DB hiện tại: %w", err)
 	}
 	if err := e.copyTree(EtcDir, bdir+"/etc"); err != nil {
@@ -94,15 +98,20 @@ func (e *Env) PanelRestoreApply(ctx context.Context, dir string) (err error) {
 			_, _ = e.artisan(ctx, "up")
 		}
 	}()
-	if _, err := e.run(ctx, platform.Cmd{Bin: "pg_restore", Args: []string{"--cluster", "16/itso", "--clean", "--if-exists",
-		"--single-transaction", "--no-owner", "--role=itso", "--exit-on-error", "-d", "itso"}, Stdin: dump, As: pg}); err != nil {
-		return fmt.Errorf("pg_restore (DB không đổi): %w", err)
+	if err := e.swapPanelDB(ctx, pg, dump); err != nil {
+		return err
 	}
 	restored, err := e.restoreEtc(dir+"/etc/itso", appKey)
 	if err != nil {
 		return err
 	}
 	res.Restored = restored
+	// Máy cài --restore bật panel.restore (RestorePolicy): backup không có agent-policy.yaml thì về mặc định.
+	if !slices.Contains(restored, "agent-policy.yaml") && e.readFile(PolicyFile) == RestorePolicy {
+		if _, err := e.FS.Remove(PolicyFile); err != nil {
+			return err
+		}
+	}
 	// Bản rõ (dump DB panel + /etc/itso cũ) không cần nữa: bản trước khi thay nằm ở pre-restore, bản cũ vẫn trong repo.
 	if err := e.FS.RemoveAll(dir); err != nil {
 		e.printf("  cảnh báo: không xóa được %s: %v\n", dir, err)
@@ -120,6 +129,45 @@ func (e *Env) PanelRestoreApply(ctx context.Context, dir string) (err error) {
 		}
 	}
 	e.printf("Khôi phục panel xong (%d file cấu hình). Đăng nhập bằng tài khoản cũ; dữ liệu account đang khôi phục nền.\n", len(restored))
+	return nil
+}
+
+// swapPanelDB nạp dump vào DB tạm itso_restore (một transaction) rồi đổi tên thay DB itso. Không dùng pg_restore --clean
+// trên DB đang có: nó không xóa được bảng phân vùng (waf_events_default: "cannot drop inherited constraint", VM test G6
+// 16/12/2026). Lỗi trước bước đổi tên → DB itso không đổi.
+func (e *Env) swapPanelDB(ctx context.Context, pg *platform.Cred, dump []byte) error {
+	psql := func(sql string) error {
+		_, err := e.run(ctx, platform.Cmd{Bin: "psql", Args: []string{"--cluster", "16/itso", "-v", "ON_ERROR_STOP=1", "-d", "postgres", "-tAc", sql}, As: pg})
+		return err
+	}
+	if err := psql("DROP DATABASE IF EXISTS itso_restore WITH (FORCE)"); err != nil {
+		return fmt.Errorf("pg_restore (DB không đổi): %w", err)
+	}
+	if err := psql("CREATE DATABASE itso_restore OWNER itso ENCODING 'UTF8'"); err != nil {
+		return fmt.Errorf("pg_restore (DB không đổi): %w", err)
+	}
+	if _, err := e.run(ctx, platform.Cmd{Bin: "pg_restore", Args: []string{"--cluster", "16/itso", "--single-transaction", "--no-owner",
+		"--role=itso", "--exit-on-error", "-d", "itso_restore"}, Stdin: dump, As: pg}); err != nil {
+		_ = psql("DROP DATABASE IF EXISTS itso_restore WITH (FORCE)")
+		return fmt.Errorf("pg_restore (DB không đổi): %w", err)
+	}
+	if err := psql("DROP DATABASE IF EXISTS itso_prev WITH (FORCE)"); err != nil {
+		return err
+	}
+	if err := psql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'itso' AND pid <> pg_backend_pid()"); err != nil {
+		return err
+	}
+	if err := psql("ALTER DATABASE itso RENAME TO itso_prev"); err != nil {
+		return fmt.Errorf("đổi DB (DB không đổi): %w", err)
+	}
+	if err := psql("ALTER DATABASE itso_restore RENAME TO itso"); err != nil {
+		_ = psql("ALTER DATABASE itso_prev RENAME TO itso")
+		return fmt.Errorf("đổi DB (DB không đổi): %w", err)
+	}
+	// Bản cũ đã nằm ở pre-restore/itso.dump.
+	if err := psql("DROP DATABASE itso_prev WITH (FORCE)"); err != nil {
+		e.printf("  cảnh báo: không xóa được DB itso_prev: %v\n", err)
+	}
 	return nil
 }
 

@@ -48,10 +48,31 @@ func (d *Deps) quotaMode(ctx context.Context) (mode, mount string, err error) {
 	for _, o := range strings.Split(f[2], ",") {
 		k, _, _ := strings.Cut(o, "=")
 		if quotaOpts[k] {
+			if on, known := d.userQuotaOn(ctx, f[0]); known && !on {
+				return "soft", f[0], nil
+			}
 			return "kernel", f[0], nil
 		}
 	}
 	return "soft", f[0], nil
+}
+
+// userQuotaOn đọc `quotaon -p -u`: mount có usrjquota nhưng kernel không bật được quota (thiếu module quota_v2 trên
+// kernel cloud, chưa quotaon) thì kernel KHÔNG chặn ghi, không được báo "kernel" (VM test 16/12/2026: dd vượt 200 MB
+// vẫn ghi được). known=false khi không đọc được trạng thái: giữ kết luận theo mount option như trước.
+func (d *Deps) userQuotaOn(ctx context.Context, mount string) (on, known bool) {
+	res, err := d.run(ctx, "quotaon", "-p", "-u", mount)
+	if err != nil {
+		return false, false
+	}
+	out := string(res.Stdout) + string(res.Stderr)
+	switch {
+	case strings.Contains(out, "is on"):
+		return true, true
+	case strings.Contains(out, "is off"):
+		return false, true
+	}
+	return false, false
 }
 
 // quotaRow là một dòng repquota -O csv (đơn vị block: KiB).

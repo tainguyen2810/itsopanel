@@ -146,6 +146,9 @@ func run(o options, log *slog.Logger) error {
 	if err := ops.RecoverSafeApply(context.Background(), deps); err != nil {
 		log.Error("hoàn tác safe-apply quá hạn lỗi", "err", err)
 	}
+	if err := ops.EnsurePHPRunDir(deps); err != nil {
+		log.Error("không tạo được /run/itso/php", "err", err)
+	}
 	reg := registry.New(ops.Version)
 	reg.SetAllow(pol.Enabled)
 	if err := ops.Register(reg, deps); err != nil {

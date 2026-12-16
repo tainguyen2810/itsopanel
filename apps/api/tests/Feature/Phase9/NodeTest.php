@@ -214,7 +214,8 @@ it('job tới node mất kết nối → waiting_agent; node quay lại → rela
         },
         'relay/v1/status' => function () use (&$up, $node) {
             return Http::response(['nodes' => $up ? [['server_uuid' => $node->uuid, 'connected' => true,
-                'last_seen' => now()->toIso8601String(), 'fingerprint_sha256' => hash('sha256', $node->name), 'cert_not_after' => now()->addDays(5)->toIso8601String()]] : []]);
+                // Relay gửi giờ theo múi của máy panel (+07:00): phải lưu đúng UTC, node vẫn online.
+                'last_seen' => now()->setTimezone('Asia/Ho_Chi_Minh')->toIso8601String(), 'fingerprint_sha256' => hash('sha256', $node->name), 'cert_not_after' => now()->addDays(5)->toIso8601String()]] : []]);
         },
         'relay/v1/revocations' => Http::response(['revoked' => 0]),
     ]);

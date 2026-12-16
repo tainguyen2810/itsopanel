@@ -45,6 +45,28 @@ func init() {
 	})
 }
 
+// ensurePanelAuthLog tạo auth.log rỗng (itso:itso 0640, Laravel ghi) nếu chưa có; không đụng file đã có.
+func (d *Deps) ensurePanelAuthLog() error {
+	if d.FS.Exists(PanelAuthLog) {
+		return nil
+	}
+	own := platform.Owner{}
+	if us, err := d.users(); err == nil {
+		for _, u := range us {
+			if u.Name == "itso" {
+				own = platform.Owner{UID: int(u.UID), GID: int(u.GID)}
+			}
+		}
+	}
+	if err := d.mkdirs(PanelAuthLog[:strings.LastIndex(PanelAuthLog, "/")]); err != nil {
+		return err
+	}
+	if _, err := d.FS.WriteAtomic(PanelAuthLog, nil, 0o640, own); err != nil {
+		return opErr(err)
+	}
+	return nil
+}
+
 func validJail(name string) bool {
 	for _, j := range jailDefs {
 		if j.name == name {
@@ -115,6 +137,11 @@ func (d *Deps) fail2banApply(ctx context.Context, env *envelope.Envelope) (map[s
 	}
 	conf, active, err := Fail2banConf(p)
 	if err != nil {
+		return nil, err
+	}
+	// Jail itso-panel đọc auth.log mà Laravel chỉ tạo ở lần đăng nhập sai đầu tiên; thiếu file thì `fail2ban-client -t`
+	// báo "Have not found any log file for itso-panel jail" và mọi fail2ban.apply đều config_test_failed.
+	if err := d.ensurePanelAuthLog(); err != nil {
 		return nil, err
 	}
 	changed := false

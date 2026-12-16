@@ -40,6 +40,8 @@ type Panel struct {
 	Port     int    `json:"port"`
 	Entrance string `json:"entrance"`
 	Domain   string `json:"domain,omitempty"`
+	// AdminEmail: Super Admin do itso install tạo (D-116); itso default in lại, itso admin reset-password dùng mặc định.
+	AdminEmail string `json:"admin_email,omitempty"`
 }
 
 // Step là một bước cài có checkpoint.
@@ -53,7 +55,9 @@ var systemGroups = []string{"itso-agent-clients", "itso-proc", "itso-ssh", "itso
 var systemUsers = []string{"itso", "itso-gw", "itso-redis", "itso-relay"}
 
 // basePackages: gói tối thiểu từ kho Ubuntu (10 §4 bước 2). Nginx/PHP/MySQL do Wizard chọn.
-var basePackages = []string{"postgresql-16", "redis-server", "nftables", "acl", "quota", "ca-certificates"}
+// basePackages: restic là lõi (backup panel, backup.* và --restore: op panel.restore tải backup panel ngay sau khi cài;
+// thiếu thì DR lỗi "Failed to find executable /usr/bin/restic", VM test G6 16/12/2026).
+var basePackages = []string{"postgresql-16", "redis-server", "nftables", "acl", "quota", "ca-certificates", "restic"}
 
 // Steps là các bước itso install theo thứ tự (10 §4).
 var Steps = []Step{
@@ -65,6 +69,7 @@ var Steps = []Step{
 	{"migrate", "Chạy migration và seed", stepMigrate},
 	{"tls", "Sinh chứng chỉ tự ký cho panel", stepTLS},
 	{"systemd", "Cài và bật itso.target", stepSystemd},
+	{"admin", "Tạo tài khoản Super Admin", stepAdmin},
 	{"firewall", "Tường lửa cơ bản", stepFirewall},
 }
 
@@ -89,6 +94,10 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 	} else if o.Join != "" || o.Token != "" {
 		return errors.New("--join/--token chỉ dùng với --role node")
 	}
+	if err := ValidateAdmin(o); err != nil {
+		return err
+	}
+	e.admin = nil
 	steps := StepsFor(o.Role)
 	e.printf("Kiểm tra trước khi cài (preflight):\n")
 	cs := e.Preflight(ctx, o)
@@ -121,9 +130,17 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 	for _, c := range cs {
 		warn = warn || c.Status == Warn
 	}
+	if warn && !o.Yes && o.Confirm != nil && o.Confirm("Preflight có cảnh báo (xem trên). Vẫn tiếp tục cài? (y/n): ") {
+		o.Yes = true
+	}
 	if warn && !o.Yes {
 		return errors.New("preflight có cảnh báo: xem lại rồi chạy lại với --yes để tiếp tục")
 	}
+	// Như aaPanel: hỏi một lần trước khi cài mới trên terminal (--yes bỏ qua; chạy lại để tiếp tục thì không hỏi).
+	if len(st.Steps) == 0 && !o.Yes && o.Confirm != nil && !o.Confirm("Cài ITSO Panel vào /opt/itso ngay bây giờ? (y/n): ") {
+		return errors.New("đã hủy, chưa thay đổi gì")
+	}
+	started := e.now()
 	r, err := e.loadRelease(o.ReleaseDir)
 	if err != nil {
 		return err
@@ -153,28 +170,37 @@ func (e *Env) Install(ctx context.Context, o Options) error {
 		e.printf("Lệnh quản trị: itso node status | itso node rejoin | itso node leave\n")
 		return nil
 	}
-	mode := ""
-	if o.Restore {
-		mode = "restore"
-	}
-	code, err := e.newSetupCode(mode)
-	if err != nil {
-		return err
-	}
-	e.printf("\nITSO Panel %s đã cài đặt thành công\n", st.Version)
-	e.printf("URL:          %s\n", e.URL())
-	e.printf("Mã thiết lập: %s (hết hạn sau 60 phút, chỉ dùng một lần)\n", code)
-	if fp, err := e.certFingerprint(); err == nil {
-		e.printf("Chứng chỉ:    tự ký, SHA256 %s\n", fp)
+	bar := strings.Repeat("=", 70)
+	e.printf("\n%s\nChúc mừng! ITSO Panel %s đã cài đặt thành công\n%s\n", bar, st.Version, bar)
+	for _, u := range e.panelURLs() {
+		e.printf("%-14s%s\n", u[0], u[1])
 	}
 	if o.Restore {
+		code, err := e.newSetupCode("restore")
+		if err != nil {
+			return err
+		}
+		e.printf("Mã thiết lập: %s (hết hạn sau 60 phút, chỉ dùng một lần)\n", code)
 		e.printf("Chế độ khôi phục: mở URL, nhập mã thiết lập rồi chọn \"Khôi phục từ backup\" với bộ khôi phục\n")
 		e.printf("              (đích, repo server + mật khẩu, khóa riêng age). Runbook: docs/runbooks/disaster-recovery.md\n")
+	} else {
+		e.printAdmin()
 	}
 	if pin, err := e.CAPin(); err == nil {
 		e.printf("CA nội bộ:    sha256 %s (dùng cho --ca-sha256 khi join node, relay cổng %d)\n", pin, RelayPort)
 	}
-	e.printf("Lệnh quản trị: itso status | itso doctor | itso help\n")
+	e.printf("%s\n", bar)
+	e.printf("Cảnh báo: nếu không mở được panel, hãy mở cổng %d|80|443 và cổng SSH trên tường lửa\n", e.panelPort())
+	e.printf("          của nhà cung cấp (security group) và của máy chủ.\n")
+	if fp, err := e.certFingerprint(); err == nil {
+		e.printf("Lưu ý:    chứng chỉ panel là tự ký (SHA256 %s…): trình duyệt báo \"không an toàn\",\n", fp[:23])
+		e.printf("          bấm Nâng cao → Tiếp tục. Gắn tên miền + SSL thật sau trong panel.\n")
+	}
+	if !o.Restore {
+		e.printf("Tiếp theo: đăng nhập, cài Nginx/PHP/MariaDB, backup, SMTP… trong panel; nên bật MFA ở Hồ sơ.\n")
+	}
+	e.printf("%s\nThời gian cài: %s\n", bar, e.now().Sub(started).Round(time.Second))
+	e.printf("Lệnh quản trị: gõ \"sudo itso\" để mở menu (như bt của aaPanel) · itso default · itso help\n")
 	return nil
 }
 
@@ -202,7 +228,7 @@ func stepUsers(ctx context.Context, e *Env, _ Options, _ *Release) error {
 			}
 		}
 	}
-	return nil
+	return e.ensureHidePID(ctx)
 }
 
 func (e *Env) inGroup(user, group string) bool {
@@ -220,7 +246,13 @@ func (e *Env) inGroup(user, group string) bool {
 }
 
 func stepPackages(ctx context.Context, e *Env, o Options, _ *Release) error {
-	return e.aptEnsure(ctx, o, basePackages)
+	if err := e.aptEnsure(ctx, o, basePackages); err != nil {
+		return err
+	}
+	// Gói redis-server tự bật redis-server.service: TCP 127.0.0.1:6379 KHÔNG mật khẩu, mọi account hosting kết nối
+	// được. Panel chỉ dùng itso-redis (socket Unix + mật khẩu) nên tắt hẳn bản mặc định.
+	_ = e.try(ctx, "systemctl", "disable", "--now", "redis-server.service")
+	return nil
 }
 
 // OfflineAptList: danh sách nguồn apt riêng do install.sh --offline ghi (không nằm trong sources.list.d nên không đổi
@@ -269,8 +301,11 @@ func stepRelease(_ context.Context, e *Env, _ Options, r *Release) error {
 		mode  os.FileMode
 		owner platform.Owner
 	}{
-		{EtcDir, 0o750, e.rootGroup("itso")}, {VarDir, 0o750, e.rootGroup("itso")}, {LogDir, 0o750, e.rootGroup("itso")},
-		{BackupDir, 0o700, platform.Owner{}},
+		// /etc/itso 0751: itso-redis (redis.conf) và itso-relay (relay/) phải đi qua được; không liệt kê được,
+		// từng file tự giữ quyền (itso.env, agent.key 0640 root:itso). /var/lib/itso 0751: nginx (www-data) tới được webroot
+		// ACME và trang tạm khóa (agent giữ quyền từng thư mục con). /var/log/itso: itso-web ghi web-access.log.
+		{EtcDir, 0o751, e.rootGroup("itso")}, {VarDir, 0o751, e.rootGroup("itso")}, {LogDir, 0o770, e.rootGroup("itso")},
+		{BackupDir, 0o711, platform.Owner{}}, // pg_dump (postgres) đi qua tới PGDumpDir, xem pgDumpTo
 		// Phase 6: chunk upload do panel (itso) ghi, agent (root) đọc khi commit; cron/SSH key do agent quản lý.
 		{VarDir + "/uploads", 0o700, e.userOwner("itso")},
 		{"/etc/itso-cron", 0o755, platform.Owner{}}, {"/etc/ssh/itso_authorized_keys", 0o755, platform.Owner{}},
@@ -282,7 +317,27 @@ func stepRelease(_ context.Context, e *Env, _ Options, r *Release) error {
 			return err
 		}
 	}
-	return e.activate(r.Manifest.Version)
+	if err := e.activate(r.Manifest.Version); err != nil {
+		return err
+	}
+	// CLI trên PATH (runbook và tests/vm gọi `itso …`): symlink tuyệt đối qua current nên update/rollback tự theo.
+	// SwapSymlink chỉ nhận đích tương đối không có ".." nên tạo trực tiếp (đích cố định, không lấy từ input).
+	if err := e.FS.MkdirAll(dirOf(CLILink)); err != nil {
+		return err
+	}
+	p, err := e.FS.Path(CLILink)
+	if err != nil {
+		return err
+	}
+	if cur, _ := os.Readlink(p); cur == CurrentLink+"/bin/itso" {
+		return nil
+	}
+	tmp := p + ".itso-new"
+	_ = os.Remove(tmp)
+	if err := os.Symlink(CurrentLink+"/bin/itso", tmp); err != nil {
+		return err
+	}
+	return os.Rename(tmp, p)
 }
 
 func (e *Env) randomString(n int, alphabet string) (string, error) {
@@ -325,6 +380,13 @@ const lower = "abcdefghijkmnpqrstuvwxyz23456789"
 
 func stepSecrets(_ context.Context, e *Env, o Options, _ *Release) error {
 	itso := e.rootGroup("itso")
+	if o.Restore {
+		// panel.restore mặc định tắt (critical): máy cài --restore bật riêng op này để wizard khôi phục chạy được;
+		// panel-restore-apply đưa chính sách về bản trong backup (hoặc mặc định) khi xong (VM test G6 16/12/2026).
+		if err := e.writeOnce(PolicyFile, func() (string, error) { return RestorePolicy, nil }, 0o600, platform.Owner{}); err != nil {
+			return err
+		}
+	}
 	if err := e.writeOnce(AgentKey, func() (string, error) { s, err := e.randomB64(48); return s + "\n", err }, 0o640, itso); err != nil {
 		return err
 	}
@@ -365,8 +427,10 @@ func stepSecrets(_ context.Context, e *Env, o Options, _ *Release) error {
 		return strings.Join(append([]string{
 			"# Sinh bởi itso install. Không commit, không chia sẻ.",
 			"APP_ENV=production", "APP_DEBUG=false", "APP_KEY=base64:" + k,
+			// Lệnh lịch (schedule:run) chạy `<PHP_BINARY> artisan …`; PHP_BINARY mặc định là frankenphp (cần `php-cli`).
+			"PHP_BINARY=" + CurrentLink + "/bin/php",
 			"DB_CONNECTION=pgsql", "DB_HOST=/var/run/postgresql", "DB_PORT=" + strconv.Itoa(PGPort), "DB_DATABASE=itso", "DB_USERNAME=itso",
-			"REDIS_CLIENT=phpredis", "REDIS_SCHEME=unix", "REDIS_PATH=/run/itso-redis/redis.sock", "REDIS_PASSWORD=" + redisPass,
+			"REDIS_CLIENT=phpredis", "REDIS_HOST=/run/itso-redis/redis.sock", "REDIS_PORT=0", "REDIS_PASSWORD=" + redisPass,
 			"QUEUE_CONNECTION=redis", "CACHE_STORE=redis", "SESSION_DRIVER=redis",
 			"ITSO_PANEL_PORT=" + strconv.Itoa(p.Port), "ITSO_ENTRANCE=" + p.Entrance,
 			"ITSO_AGENT_SOCKET=" + AgentSocket, "ITSO_AGENT_KEY_FILE=" + AgentKey, "ITSO_SETUP_CODE_FILE=" + SetupFile,

@@ -42,7 +42,7 @@ func TestParseRepoAndURL(t *testing.T) {
 			"region": "ap-southeast-1", "access_key_id": "AKIAITSODEMO", "secret_access_key": "demo-secret-key"},
 			"s3:https://s3.example.com/itso-backup/" + rpath},
 		{map[string]any{"type": "rest", "destination_uuid": dst, "url": "https://rest.itso.local/itso", "user": "itso",
-			"password": "p@ss/w0rd!x"}, "rest:https://itso:p%40ss%2Fw0rd%21x@rest.itso.local/itso/" + rpath + "/"},
+			"password": "p@ss/w0rd!x"}, "rest:https://itso:p%40ss%2Fw0rd%21x@rest.itso.local/itso/" + strings.ReplaceAll(rpath, "/", "_") + "/"},
 	}
 	for _, c := range cases {
 		r, err := ParseRepo(repoParams(c.dest))
@@ -190,12 +190,12 @@ func TestReadNodesDirectChildrenOnly(t *testing.T) {
 
 func TestClassifyAndRedact(t *testing.T) {
 	cases := map[string]string{
-		"Fatal: wrong password or no key found":                                   "repo_auth_failed",
-		"unable to create lock in backend: repository is already locked by PID 1": "repo_locked",
+		"Fatal: wrong password or no key found":                                                                                                "repo_auth_failed",
+		"unable to create lock in backend: repository is already locked by PID 1":                                                              "repo_locked",
 		"Fatal: unable to open config file: Stat: stat /x/config: no such file or directory\nIs there a repository at the following location?": "repo_not_initialized",
-		"Host key verification failed.":                                        "host_key_mismatch",
-		"dial tcp: lookup s3.example.com: no such host":                        "dependency_unavailable",
-		"Fatal: create repository at rest:https://itso:secret@h/x failed: ...": "precondition_failed",
+		"Host key verification failed.":                                                                                                        "host_key_mismatch",
+		"dial tcp: lookup s3.example.com: no such host":                                                                                        "dependency_unavailable",
+		"Fatal: create repository at rest:https://itso:secret@h/x failed: ...":                                                                 "precondition_failed",
 	}
 	for in, want := range cases {
 		e := Classify(1, in)

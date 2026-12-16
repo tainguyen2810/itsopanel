@@ -11,7 +11,7 @@
 |---|---|---|---|
 | `/login` | SA, AD | 24 | Form đăng nhập, thông báo IP allowlist |
 | `/login/mfa` | SA, AD | 10 | Nhập TOTP / recovery code |
-| `/install` | (chưa có admin) | 30 | Wizard 10 bước: mã thiết lập, ngôn ngữ, Super Admin + MFA, truy cập panel, stack, bảo mật, quota, backup, SMTP, tổng kết |
+| `/install` | (chưa có admin) | 30 | Từ D-116 chỉ dùng cho `itso install --restore` (DR): mã thiết lập → khôi phục từ backup. Cài thường tạo Super Admin bằng `itso install`, không qua wizard |
 | `/dashboard` | SA, AD | 1 | StatCard (server, website, DB, user, gói), Gauge CPU/RAM/disk/băng thông, Area chart network, bảng server, hoạt động gần đây, cảnh báo bảo mật, Donut phân bổ gói, Bar số website |
 | `/jobs`, `/jobs/:id` | SA, AD | — | DataTable job, JobProgress với các bước, log |
 | `/profile` | SA, AD | 24 | Hồ sơ, đổi mật khẩu, MFA, phiên đăng nhập |

@@ -1,2 +1,14 @@
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot
+setfacl -m u:www-data:r-x /var/lib/itso/acme/webroot
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot/.well-known
+setfacl -m u:www-data:r-x /var/lib/itso/acme/webroot/.well-known
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot/.well-known/acme-challenge
+setfacl -m u:www-data:r-x /var/lib/itso/acme/webroot/.well-known/acme-challenge
+getfacl --omit-header --absolute-names /var/lib/itso/suspended
+setfacl -m u:www-data:r-x /var/lib/itso/suspended
+getfacl --omit-header --absolute-names /var/lib/itso/acme/webroot/.well-known/acme-challenge
+setfacl -m d:u:www-data:r-x /var/lib/itso/acme/webroot/.well-known/acme-challenge
+getfacl --omit-header --absolute-names /var/lib/itso/suspended
+setfacl -m d:u:www-data:r-x /var/lib/itso/suspended
 nginx -t -q
 systemctl reload nginx.service

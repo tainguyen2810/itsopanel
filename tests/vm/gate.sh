@@ -99,7 +99,7 @@ if want G3; then
   try_acct 'sudo -n true' && bad+=("account sudo được")
   try_acct 'touch /opt/itso/current/pwn' && bad+=("account ghi được /opt/itso")
   try_acct 'touch /etc/nginx/sites-enabled/pwn' && bad+=("account ghi được cấu hình nginx")
-  w=$(find / -xdev -perm -4000 -type f -writable 2>/dev/null | head -n3)
+  w=$(as_acct itsoa "$SL" find / -xdev -perm -4000 -type f -writable 2>/dev/null | head -n3) # dưới UID account, không phải root
   [ -z "$w" ] || bad+=("file setuid ghi được: $w")
   # Giả định Laravel bị RCE: kẻ tấn công có khóa HMAC của panel (agent_call.py dùng chính khóa đó).
   code() { jget "$1" 'd["body"]["error"]["code"] if d["body"] and not d["body"].get("ok") else "ok"'; }
@@ -149,7 +149,7 @@ if want G5; then
     itso rollback >>"$log" 2>&1; path+=" → rollback $(ver)"
     itso update --release-dir "$REL3" >>"$log" 2>&1; path+=" → $(ver)"
     [ -n "${PROBE:-}" ] && kill "$PROBE" 2>/dev/null
-    bad=$(grep -cv '^200$' "$ST/g5-site.log" 2>/dev/null || echo 0)
+    bad=$(grep -cv '^200$' "$ST/g5-site.log" 2>/dev/null); bad=${bad:-0} # grep -c in 0 và thoát 1: không thêm "|| echo 0"
     if [ "$path" = "$V2 → $V3 → rollback $V2 → $V3" ] && itso doctor >/dev/null 2>&1; then
       if [ -n "$SITE" ] && [ "$bad" -eq 0 ]; then gate G5 pass "$V1 → $path; site $SITE 0 lỗi HTTP ($(wc -l < "$ST/g5-site.log") yêu cầu)"
       elif [ -z "$SITE" ]; then gate G5 partial "$V1 → $path; chưa đo site (chạy upgrade-loop.sh trước để có site vm12)"
@@ -164,9 +164,9 @@ fi
 
 # ------------------------------------------------------------ G6, G7 (báo cáo của bộ nhiều VM)
 if want G6; then
-  if [ -n "$G6R" ] && [ "$(st "$G6R" B6)" = PASS ] && grep -q 'server_restore=PASS' "$G6R"; then
+  if [ -n "$G6R" ] && [ "$(st "$G6R" B6b)" = PASS ] && grep -q 'server_restore=PASS' "$G6R"; then
     gate G6 pass "DR control plane (B6) + khôi phục cả server ($G6R)"
-  elif [ -n "$G6R" ] && [ "$(st "$G6R" B6)" = PASS ]; then
+  elif [ -n "$G6R" ] && [ "$(st "$G6R" B6b)" = PASS ]; then
     gate G6 partial "DR control plane B6 PASS; chưa có khôi phục cả server sang máy khác (docs/gate/G6.md §VM)"
   else
     gate G6 partial "cần báo cáo phase8.sh --dr-target trên VM thứ hai (--g6-report)"
@@ -185,7 +185,7 @@ fi
 # ------------------------------------------------------------ ghi kết quả vào panel (trước G8)
 if [ "$RECORD" = 1 ]; then
   for g in "${!VERDICT[@]}"; do
-    setpriv --reuid=itso --regid="$(id -g itso)" --init-groups frankenphp php-cli /opt/itso/current/api/artisan \
+    setpriv --reuid=itso --regid="$(id -g itso)" --init-groups /opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan \
       itso:gate-record "$g" "${VERDICT[$g]}" --note "tests/vm/gate.sh $(date -I)" --no-interaction >/dev/null 2>&1 || true
   done
 fi

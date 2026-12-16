@@ -947,7 +947,7 @@ func (d *Deps) wpUpdate(ctx context.Context, env *envelope.Envelope) (map[string
 	rres := contracts.BackupRestoreResult{RestoredPaths: []contracts.RelPath{}, Databases: []contracts.DBName{},
 		Skipped: []contracts.BackupRestoreResultSkippedItem{}}
 	stage := "wp-" + opDirName(env.OpID)
-	rbErr := d.restoreWebsite(ctx, r, &acct, fsum.SnapshotID, stage, s.domain, "overwrite", ts, nil, &rres)
+	rbErr := d.restoreWebsite(ctx, r, &acct, fsum.SnapshotID, stage, s.domain, "overwrite", ts, nil, false, &rres)
 	if rbErr == nil && dbSnap != "" {
 		db := p.Snapshot.DB
 		rbErr = d.restoreDatabase(ctx, r, &acct, dbSnap, restoreItem{Kind: "database", DB: db, TargetName: string(db.Name)},

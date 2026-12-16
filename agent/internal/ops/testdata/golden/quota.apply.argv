@@ -1,3 +1,4 @@
 findmnt -n -o TARGET,FSTYPE,OPTIONS --target /home
+quotaon -p -u /
 repquota -u -n -p -O csv /
 setquota -u 20001 9961472 10485760 190000 200000 /

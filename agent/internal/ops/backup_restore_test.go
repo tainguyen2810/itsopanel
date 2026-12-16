@@ -141,6 +141,16 @@ func TestBackupRestoreWebsiteOverwrite(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, "sites/anphat.vn/public/shell.php")); !os.IsNotExist(err) {
 		t.Fatal("file lạ sau snapshot phải biến mất khỏi bản đang chạy", err)
 	}
+	// File giải nén không mang ACL: cấp lại r-X cho www-data trên public/, dưới UID account, không theo symlink.
+	acl := false
+	for _, l := range e.fake.Lines() {
+		if strings.HasPrefix(l, "[uid=") && strings.HasSuffix(l, "setfacl -R -P -m u:www-data:rX,d:u:www-data:rX /home/anphat/sites/anphat.vn/public") && !strings.HasPrefix(l, "[uid=0]") {
+			acl = true
+		}
+	}
+	if !acl {
+		t.Fatal("thiếu setfacl www-data trên public/ sau khi ghi đè", e.fake.Lines())
+	}
 	if b, _ := os.ReadFile(filepath.Join(home, "sites/anphat.vn.restore-"+bkTS, "public/shell.php")); !strings.Contains(string(b), "system") {
 		t.Fatal("bản cũ được giữ cạnh bên (đổi chỗ nguyên tử)")
 	}

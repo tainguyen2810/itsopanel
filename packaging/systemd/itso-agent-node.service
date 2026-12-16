@@ -14,6 +14,9 @@ RestartSec=5s
 User=root
 RuntimeDirectory=itso
 RuntimeDirectoryMode=0755
+# Giữ /run/itso khi agent dừng/khởi động lại: trong đó có /run/itso/php (socket PHP-FPM của mọi site). Xóa đi thì
+# mọi site PHP 502 cho tới khi pool khởi động lại (VM test 16/12/2026: itso update/restart agent làm sập site).
+RuntimeDirectoryPreserve=yes
 UMask=0027
 NoNewPrivileges=no
 ProtectHome=no
@@ -23,7 +26,9 @@ ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes
 ProtectClock=yes
-RestrictSUIDSGID=yes
+# Không RestrictSUIDSGID: nó trả ENOSYS cho MỌI openat2 (seccomp không đọc được cờ trong struct open_how), mà File
+# Manager (fsx, helper thừa hưởng sandbox này) resolve mọi đường dẫn bằng openat2 RESOLVE_BENEATH. Op của agent không
+# tạo file setuid/setgid; FIM (fim.check) báo setuid mới.
 RestrictNamespaces=yes
 RestrictRealtime=yes
 LockPersonality=yes
@@ -37,6 +42,11 @@ SystemCallErrorNumber=EPERM
 # (repo backup chattr +a), CAP_SYS_PTRACE (đọc /proc của tiến trình account), CAP_NET_ADMIN (nftables).
 CapabilityBoundingSet=~CAP_SYS_MODULE CAP_SYS_BOOT CAP_SYS_TIME CAP_SYS_RAWIO CAP_SYS_PACCT CAP_SYS_TTY_CONFIG CAP_MAC_ADMIN CAP_MAC_OVERRIDE CAP_SYSLOG CAP_WAKE_ALARM CAP_BLOCK_SUSPEND CAP_BPF CAP_PERFMON CAP_LEASE CAP_MKNOD CAP_IPC_LOCK
 ProtectHostname=yes
+# Danh sách thiết bị rõ ràng (ADR 0056 ≤ 5.0 sau khi bỏ RestrictSUIDSGID): mọi thiết bị char/block đọc-ghi như trước
+# (quota trên block device, /dev/null, tty cho terminal), nhưng không mknod.
+DevicePolicy=closed
+DeviceAllow=char-* rw
+DeviceAllow=block-* rw
 KeyringMode=private
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 

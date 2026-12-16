@@ -40,6 +40,10 @@
           },
           "maxItems": 20,
           "uniqueItems": true
+        },
+        "discard_replaced": {
+          "type": "boolean",
+          "description": "Ghi đè website xong thì xóa bản bị thay (sites/<domain>.restore-<ts>). Lượt chuyển account dùng ở đích."
         }
       },
       "required": [

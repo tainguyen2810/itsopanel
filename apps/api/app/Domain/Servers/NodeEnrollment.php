@@ -147,12 +147,12 @@ final class NodeEnrollment
             $hmac = self::b64url32();
             $agent = Agent::query()->create(['server_id' => $server->id, 'transport' => 'mtls', 'connection' => 'pending',
                 'version' => is_string($facts['agent_version'] ?? null) ? $facts['agent_version'] : null,
-                'cert_fingerprint' => (string) $d['fingerprint_sha256'], 'cert_not_before' => Carbon::parse((string) $d['not_before']),
-                'cert_expires_at' => Carbon::parse((string) $d['not_after'])]);
+                'cert_fingerprint' => (string) $d['fingerprint_sha256'], 'cert_not_before' => Carbon::parse((string) $d['not_before'])->utc(),
+                'cert_expires_at' => Carbon::parse((string) $d['not_after'])->utc()]);
             DB::table('agents')->where('id', $agent->id)->update(['hmac_key_encrypted' => AgentClient::encryptKey($hmac)]);
             AgentCertificate::query()->create(['server_id' => $server->id, 'serial' => (string) $d['serial'],
-                'fingerprint_sha256' => (string) $d['fingerprint_sha256'], 'not_before' => Carbon::parse((string) $d['not_before']),
-                'not_after' => Carbon::parse((string) $d['not_after']), 'issued_reason' => 'enroll']);
+                'fingerprint_sha256' => (string) $d['fingerprint_sha256'], 'not_before' => Carbon::parse((string) $d['not_before'])->utc(),
+                'not_after' => Carbon::parse((string) $d['not_after'])->utc(), 'issued_reason' => 'enroll']);
             $tok->forceFill(['used_at' => Carbon::now(), 'used_by_server_id' => $server->id,
                 'used_from_ip' => filter_var($clientIp, FILTER_VALIDATE_IP) !== false ? $clientIp : null])->save();
             $this->audit->record('server.join', $server, ['token' => $tok->uuid, 'fingerprint_sha256' => $d['fingerprint_sha256'],

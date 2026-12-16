@@ -30,6 +30,7 @@ export function registerCommon() {
       permissions,
       scopes: scopesOf(ctx.db, ctx.actor),
       mfa_verified_at: user?.mfa_enabled ? ctx.db.now() : null,
+      mfa_enrollment_required: false,
       impersonating: null,
     });
   });

@@ -69,7 +69,7 @@ return [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
+            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 6 * 3600 + 900), // > RunJob::$timeout lớn nhất (job 6 giờ + 5 phút)
             'block_for' => null,
             'after_commit' => false,
         ],

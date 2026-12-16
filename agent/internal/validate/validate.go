@@ -109,9 +109,13 @@ var Recipes = map[string][]string{
 	"nginx":     {"nginx"},
 	"php8.3":    {"php8.3-fpm", "php8.3-cli", "php8.3-common", "php8.3-opcache", "php8.3-mbstring", "php8.3-xml", "php8.3-curl", "php8.3-zip"},
 	"lego":      {"lego"},
+	// Phase 6 (D-71…D-74): DB và FTPS cho account (có trong enum Recipe của contract nhưng thiếu ở allowlist).
+	"mariadb":    {"mariadb-server", "mariadb-client"},
+	"postgresql": {"postgresql"},
+	"pure-ftpd":  {"pure-ftpd"},
 	// Phase 7 (D-77…D-79): gói kho Ubuntu 24.04, xác minh trên VM (tests/vm/phase7.sh S0).
 	"fail2ban":    {"fail2ban"},
-	"clamav":      {"clamav", "clamav-daemon", "clamav-freshclam"},
+	"clamav":      {"clamav", "clamav-daemon", "clamav-freshclam", "clamdscan"}, // clamdscan là gói riêng từ 0.103
 	"yara":        {"yara"},
 	"modsecurity": {"libnginx-mod-http-modsecurity", "modsecurity-crs"},
 	// Phase 10 (D-100, ADR 0045). PHP 8.1/8.2/8.4 từ PPA ondrej/php (khóa ghim, chỉ thêm kho khi cài bản đó);
