@@ -286,6 +286,9 @@ it('staging: vượt giới hạn website của gói bị chặn; basic auth ch�
 });
 
 it('tự cập nhật chỉ chạy trong cửa sổ giờ, tối đa một lần mỗi 20 giờ, minor → --minor, tag auto', function () {
+    // Bắt đầu trước các mốc 2026-11-23..26 bên dưới: TOTP chặn dùng lại bước thời gian cũ, nên phiên SA tạo ở giờ thật
+    // (sau tháng 11/2026) rồi du hành ngược về các mốc đó sẽ bị từ chối mã (422).
+    $this->travelTo(Carbon::parse('2026-11-22 09:00:00'));
     $errors = [];
     $a = new Actors($this);
     $agent = p10wagent($errors, $a->account->username.'_wp');
