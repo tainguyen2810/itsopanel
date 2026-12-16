@@ -55,7 +55,9 @@ var systemGroups = []string{"itso-agent-clients", "itso-proc", "itso-ssh", "itso
 var systemUsers = []string{"itso", "itso-gw", "itso-redis", "itso-relay"}
 
 // basePackages: gói tối thiểu từ kho Ubuntu (10 §4 bước 2). Nginx/PHP/MySQL do Wizard chọn.
-var basePackages = []string{"postgresql-16", "redis-server", "nftables", "acl", "quota", "ca-certificates"}
+// basePackages: restic là lõi (backup panel, backup.* và --restore: op panel.restore tải backup panel ngay sau khi cài;
+// thiếu thì DR lỗi "Failed to find executable /usr/bin/restic", VM test G6 16/12/2026).
+var basePackages = []string{"postgresql-16", "redis-server", "nftables", "acl", "quota", "ca-certificates", "restic"}
 
 // Steps là các bước itso install theo thứ tự (10 §4).
 var Steps = []Step{
