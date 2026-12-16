@@ -68,7 +68,9 @@ func TestPanelRestoreApply(t *testing.T) {
 	}
 	w = strings.Join(r.writes(), "\n")
 	order := []string{"[uid=110] pg_dump --cluster 16/itso -Fc -f ", "artisan down", "systemctl stop itso.target",
-		"[uid=110] pg_restore --cluster 16/itso --clean --if-exists --single-transaction --no-owner --role=itso --exit-on-error -d itso",
+		"CREATE DATABASE itso_restore OWNER itso",
+		"[uid=110] pg_restore --cluster 16/itso --single-transaction --no-owner --role=itso --exit-on-error -d itso_restore",
+		"ALTER DATABASE itso RENAME TO itso_prev", "ALTER DATABASE itso_restore RENAME TO itso", "DROP DATABASE itso_prev",
 		"artisan migrate --force", "systemctl start itso.target", "artisan itso:reconcile", "artisan itso:dr-restore --start", "artisan up"}
 	at := 0
 	for _, want := range order {
