@@ -197,8 +197,10 @@ func stepNodeUsers(ctx context.Context, e *Env, _ Options, _ *Release) error {
 	return e.ensureHidePID(ctx)
 }
 
-// nodePackages: node chỉ cần công cụ cho agent; nginx/PHP/DB/restic cài qua op software.* theo role tag.
-var nodePackages = []string{"nftables", "acl", "quota", "ca-certificates"}
+// nodePackages: công cụ cho agent + restic (lõi: backup và chuyển account đọc/ghi repo restic trên mọi node; thiếu thì
+// chặng nguồn của lượt chuyển lỗi "Failed to find executable /usr/bin/restic", VM test 16/12/2026).
+// nginx/PHP/DB cài qua op software.* theo role tag.
+var nodePackages = []string{"nftables", "acl", "quota", "ca-certificates", "restic"}
 
 func stepNodePackages(ctx context.Context, e *Env, o Options, _ *Release) error {
 	return e.aptEnsure(ctx, o, nodePackages)

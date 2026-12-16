@@ -292,7 +292,8 @@ else
   row N2 "mất mạng node" "waiting_agent → succeeded; quá hạn → agent_unreachable" FAIL "job1 $w1→$f1; job2 $f2 ($e2)"
 fi
 
-# N6: thu hồi n2 (không còn account) → relay từ chối.
+# N6: thu hồi n2 (không còn account) → relay từ chối. VM9_NO_REVOKE=1: bỏ qua (chạy lại --panel-2 mà giữ node).
+if [ "${VM9_NO_REVOKE:-0}" = 1 ]; then row N6 "thu hồi node" "relay từ chối" SKIP "VM9_NO_REVOKE=1"; [ "$FAIL" -eq 0 ]; exit; fi
 rv=$(api POST "/servers/$n2:revoke" "{\"confirm_name\":\"$N2N\"}")
 sleep 10; artisan itso:relay-sync >/dev/null
 conn=$(jget "$(server_of "$N2N")" 'd["connection"]')
