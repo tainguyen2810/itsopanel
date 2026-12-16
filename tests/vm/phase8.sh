@@ -112,7 +112,7 @@ if [ "$MODE" = dr-target ]; then
   pr=$(agent panel.restore "{\"repo\":$R,\"snapshot_id\":\"$SNAPSHOT\",\"age_identity\":\"$(grep -o 'AGE-SECRET-KEY-1[0-9A-Z]*' /root/itso-dr-kit/age.key)\",\"apply_delay_sec\":10}" --timeout 1800)
   st=""
   for _ in $(seq 1 120); do
-    st=$(python3 -c 'import json;print(json.load(open("/var/lib/itso/restore/last-apply.json")).get("status",""))' 2>/dev/null)
+    st=$(python3 -c 'import json;d=json.load(open("/var/lib/itso/restore/last-apply.json")); print("ok" if d.get("ok") else "fail: "+str(d.get("error",""))[:200])' 2>/dev/null)
     [ -n "$st" ] && [ "$(stat -c %Y /var/lib/itso/restore/last-apply.json)" -ge "$t0" ] && break
     st=""; sleep 5
   done
