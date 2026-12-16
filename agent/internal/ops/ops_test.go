@@ -94,7 +94,7 @@ func newEnv(t *testing.T) *env {
 
 // reads là lệnh chỉ đọc; còn lại là lệnh ghi (test idempotent: lần 2 không có lệnh ghi).
 func isRead(line string) bool {
-	for _, p := range []string{"getfacl ", "systemctl is-active ", "systemctl is-enabled ", "dpkg-query ", "findmnt ", "repquota "} {
+	for _, p := range []string{"getfacl ", "systemctl is-active ", "systemctl is-enabled ", "dpkg-query ", "findmnt ", "repquota ", "quotaon -p "} {
 		if strings.HasPrefix(line, p) {
 			return true
 		}

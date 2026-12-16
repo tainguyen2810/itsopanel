@@ -1,2 +1,3 @@
 findmnt -n -o TARGET,FSTYPE,OPTIONS --target /home
+quotaon -p -u /
 repquota -u -n -p -O csv /

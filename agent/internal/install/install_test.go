@@ -135,7 +135,7 @@ func release(t *testing.T, ver string, extra ...entry) string {
 	return dir
 }
 
-var reads = []string{"dpkg-query ", "systemctl is-active ", "findmnt ", "ss ", "[uid=110] psql --cluster 16/itso -v ON_ERROR_STOP=1 -tAc SELECT"}
+var reads = []string{"dpkg-query ", "systemctl is-active ", "findmnt ", "quotaon -p ", "ss ", "[uid=110] psql --cluster 16/itso -v ON_ERROR_STOP=1 -tAc SELECT"}
 
 func (r *rig) writes() []string {
 	var out []string

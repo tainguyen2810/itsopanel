@@ -184,7 +184,7 @@ func (s *Sim) Handle(c platform.Cmd) (platform.Result, bool) {
 	case "findmnt":
 		return ok(s.Mount + "\n"), true
 	case "quotaon":
-		if len(a) > 1 && a[1] == "-p" {
+		if len(a) > 0 && a[0] == "-p" {
 			if s.QuotaOff {
 				return ok("user quota on / (/dev/sda1) is off\n"), true
 			}
