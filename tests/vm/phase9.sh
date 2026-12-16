@@ -156,9 +156,10 @@ if [ "$MODE" = seed-wp ]; then
     # Dữ liệu lớn: file ngẫu nhiên 64 MiB (không nén được) tới MB.
     for i in $(seq 1 $((MB / 64))); do head -c $((64 << 20)) /dev/urandom >"$ROOT/wp-content/uploads/vm9/blob-$i.bin"; done
     chown -R "$U:$U" "/home/$U/sites/$DOM"
+    wpp=$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9) # install.php đòi admin_password2 trùng admin_password
     code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $DOM" --data-urlencode "weblog_title=VM9 $DOM" \
-      --data-urlencode "user_name=vm9admin" --data-urlencode "admin_password=$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)" \
-      --data-urlencode "admin_password2=x" --data-urlencode "pw_weak=1" --data-urlencode "admin_email=vm9@example.test" \
+      --data-urlencode "user_name=vm9admin" --data-urlencode "admin_password=$wpp" \
+      --data-urlencode "admin_password2=$wpp" --data-urlencode "pw_weak=1" --data-urlencode "admin_email=vm9@example.test" \
       --data-urlencode "blog_public=0" "http://127.0.0.1/wp-admin/install.php?step=2")
     home=$(page_code "$DOM" 127.0.0.1)
     size=$(du -sm "/home/$U/sites/$DOM" | cut -f1)
@@ -282,7 +283,7 @@ j2=$(api POST "/servers/$n2/services/cron:restart" '{}'); ju2=$(b "$j2" '["job"]
 # Rút hạn chờ của job thứ hai xuống 30 s để thấy quá hạn → agent_unreachable (hạn mặc định 30 phút).
 artisan tinker --execute "App\Models\Job::query()->where('uuid','$ju2')->update(['agent_deadline_at'=>now()->addSeconds(30)]);" >/dev/null
 sleep 45; artisan itso:relay-sync >/dev/null
-f2=$(job_wait "$ju2" 120); e2=$(b "$(api GET "/jobs/$ju2")" '["data"].get("error_code")')
+f2=$(job_wait "$ju2" 120); e2=$(b "$(api GET "/jobs/$ju2")" '["data"].get("error", {}).get("code")')
 nft delete table inet itso_vm9 2>/dev/null; NFT=no
 f1=$(job_wait "$ju" 300)
 if [ "$w1" = waiting_agent ] && [ "$f1" = succeeded ] && [ "$f2" = failed ] && [ "$e2" = agent_unreachable ]; then

@@ -71,8 +71,11 @@ final class RelaySync
             $st = $status[$server->uuid] ?? null;
             $connected = $st !== null && $st['connected'] && $st['fingerprint_sha256'] === $agent->cert_fingerprint;
             if ($connected) {
-                $seen = $st['last_seen'] !== '' ? Carbon::parse($st['last_seen']) : Carbon::now();
-                if ($agent->last_seen_at === null || $seen->gt($agent->last_seen_at)) {
+                // Relay gửi giờ kèm múi của máy (vd. +07:00); Eloquent ghi Y-m-d H:i:s không đổi múi nên phải về UTC trước,
+                // nếu không last_seen_at lệch về tương lai và node bị coi là unreachable (VM test 16/12/2026).
+                $seen = $st['last_seen'] !== '' ? Carbon::parse($st['last_seen'])->utc() : Carbon::now();
+                $future = $agent->last_seen_at !== null && $agent->last_seen_at->gt(Carbon::now()->addMinute());
+                if ($agent->last_seen_at === null || $future || $seen->gt($agent->last_seen_at)) {
                     $agent->last_seen_at = $seen;
                 }
             }

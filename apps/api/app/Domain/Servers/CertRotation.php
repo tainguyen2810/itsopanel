@@ -92,8 +92,8 @@ final class CertRotation
             throw new RuntimeException('node không cài chứng chỉ mới');
         }
         DB::transaction(function () use ($server, $a, $signed): void {
-            $nb = Carbon::parse((string) $signed['not_before']);
-            $na = Carbon::parse((string) $signed['not_after']);
+            $nb = Carbon::parse((string) $signed['not_before'])->utc();
+            $na = Carbon::parse((string) $signed['not_after'])->utc();
             AgentCertificate::query()->where('server_id', $server->id)->whereNull('revoked_at')
                 ->update(['revoked_at' => Carbon::now(), 'revoked_reason' => 'superseded']);
             AgentCertificate::query()->create(['server_id' => $server->id, 'serial' => (string) $signed['serial'],

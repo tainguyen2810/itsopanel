@@ -159,6 +159,9 @@ func (c *capped) Write(p []byte) (int, error) {
 // Chạy qua systemd-run thành unit tạm thời ngoài sandbox, vẫn đợi xong và lấy stdout/stderr, exit code như cũ.
 var outsideSandbox = map[string]bool{"apt-get": true}
 
+// AptLockTimeout: apt-get đợi khóa dpkg tối đa 10 phút (apt ≥ 1.9).
+const AptLockTimeout = "DPkg::Lock::Timeout=600"
+
 func outsideArgs(path string, args []string) []string {
 	a := []string{"--quiet", "--wait", "--pipe", "--collect", "--service-type=exec", "--slice=itso-maint.slice",
 		"--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=LANG=C.UTF-8", "--setenv=LC_ALL=C.UTF-8", "--", path}
@@ -174,9 +177,15 @@ func (ExecRunner) Run(ctx context.Context, c Cmd) (Result, error) {
 	if err != nil {
 		return Result{ExitCode: -1}, err
 	}
-	cmd := exec.CommandContext(ctx, path, c.Args...)
+	args := c.Args
+	if c.Bin == "apt-get" {
+		// Hai job cùng server (vd. cài nginx và PHP song song) gọi apt-get cùng lúc: chờ khóa dpkg thay vì lỗi
+		// "Could not get lock /var/lib/dpkg/lock-frontend" (VM test 16/12/2026).
+		args = append([]string{"-o", AptLockTimeout}, args...)
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
 	if outsideSandbox[c.Bin] && c.As == nil && os.Geteuid() == 0 {
-		cmd = exec.CommandContext(ctx, Bins["systemd-run"], outsideArgs(path, c.Args)...)
+		cmd = exec.CommandContext(ctx, Bins["systemd-run"], outsideArgs(path, args)...)
 	}
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "DEBIAN_FRONTEND=noninteractive"}
 	cmd.Env = append(cmd.Env, c.Env...)
