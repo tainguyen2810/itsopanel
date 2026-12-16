@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -21,6 +22,9 @@ const RestoreResultFile = "/var/lib/itso/restore/last-apply.json"
 
 // keepOnRestore: file /etc/itso giữ bản của máy mới (mật khẩu DB/Redis, khóa agent, TLS, địa chỉ panel). itso.env chỉ
 // lấy APP_KEY từ bản cũ để giải được dữ liệu đã mã hóa (credential đích, mật khẩu repo, khóa age).
+// RestorePolicy: chính sách agent của máy cài --restore (chỉ thêm panel.restore so với mặc định).
+const RestorePolicy = "version: 1\nops:\n  panel.restore: true\n"
+
 var keepOnRestore = map[string]bool{"itso.env": true, "agent.key": true, "redis.conf": true, "panel.json": true}
 
 var stagedDirRe = regexp.MustCompile(`^` + RestoreRoot + `/panel-[0-9]{8}T[0-9]{6}Z$`)
@@ -103,6 +107,12 @@ func (e *Env) PanelRestoreApply(ctx context.Context, dir string) (err error) {
 		return err
 	}
 	res.Restored = restored
+	// Máy cài --restore bật panel.restore (RestorePolicy): backup không có agent-policy.yaml thì về mặc định.
+	if !slices.Contains(restored, "agent-policy.yaml") && e.readFile(PolicyFile) == RestorePolicy {
+		if _, err := e.FS.Remove(PolicyFile); err != nil {
+			return err
+		}
+	}
 	// Bản rõ (dump DB panel + /etc/itso cũ) không cần nữa: bản trước khi thay nằm ở pre-restore, bản cũ vẫn trong repo.
 	if err := e.FS.RemoveAll(dir); err != nil {
 		e.printf("  cảnh báo: không xóa được %s: %v\n", dir, err)

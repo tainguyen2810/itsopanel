@@ -378,6 +378,13 @@ const lower = "abcdefghijkmnpqrstuvwxyz23456789"
 
 func stepSecrets(_ context.Context, e *Env, o Options, _ *Release) error {
 	itso := e.rootGroup("itso")
+	if o.Restore {
+		// panel.restore mặc định tắt (critical): máy cài --restore bật riêng op này để wizard khôi phục chạy được;
+		// panel-restore-apply đưa chính sách về bản trong backup (hoặc mặc định) khi xong (VM test G6 16/12/2026).
+		if err := e.writeOnce(PolicyFile, func() (string, error) { return RestorePolicy, nil }, 0o600, platform.Owner{}); err != nil {
+			return err
+		}
+	}
 	if err := e.writeOnce(AgentKey, func() (string, error) { s, err := e.randomB64(48); return s + "\n", err }, 0o640, itso); err != nil {
 		return err
 	}

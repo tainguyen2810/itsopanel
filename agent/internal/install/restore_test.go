@@ -3,6 +3,7 @@ package install_test
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -111,12 +112,31 @@ func TestInstallRestoreMode(t *testing.T) {
 	if sc.Mode != "restore" || !strings.Contains(r.out.String(), "Khôi phục từ backup") {
 		t.Fatal(sc, r.out.String())
 	}
+	if string(must(r.fs.ReadFile(install.PolicyFile))) != install.RestorePolicy {
+		t.Fatal("--restore phải bật panel.restore trong policy agent (mặc định tắt) để wizard khôi phục chạy được")
+	}
 	if strings.Contains(strings.Join(r.writes(), "\n"), "itso:admin-bootstrap") || strings.Contains(r.out.String(), "Mật khẩu:") {
 		t.Fatal("--restore không tạo Super Admin mới (khôi phục cùng dữ liệu panel)", r.out.String())
 	}
 	// Cài thường (D-116): không sinh mã thiết lập, không qua wizard.
 	r2 := installed(t)
-	if r2.fs.Exists(install.SetupFile) || strings.Contains(r2.out.String(), "Mã thiết lập") {
+	if r2.fs.Exists(install.SetupFile) || strings.Contains(r2.out.String(), "Mã thiết lập") || r2.fs.Exists(install.PolicyFile) {
 		t.Fatal(r2.out.String())
+	}
+}
+
+// Backup không có agent-policy.yaml: policy của máy cài --restore (bật panel.restore) bị gỡ, agent về mặc định.
+func TestPanelRestoreApplyResetsRestorePolicy(t *testing.T) {
+	r := installed(t)
+	stage(t, r)
+	if err := os.Remove(r.fs.Root + stagedDir + "/etc/itso/agent-policy.yaml"); err != nil {
+		t.Fatal(err)
+	}
+	put(t, r.fs.Root, install.PolicyFile, install.RestorePolicy)
+	if err := r.e.PanelRestoreApply(context.Background(), stagedDir); err != nil {
+		t.Fatal(err, r.out.String())
+	}
+	if r.fs.Exists(install.PolicyFile) {
+		t.Fatal("policy bật panel.restore phải bị gỡ sau khi áp")
 	}
 }
