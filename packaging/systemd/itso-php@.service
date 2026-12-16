@@ -4,11 +4,12 @@
 # Không có drop-in thì unit không chạy (ExecStart mặc định là /bin/false), để không bao giờ có master chạy root.
 [Unit]
 Description=ITSO PHP-FPM %i
-After=network.target
+After=network.target itso-agent.service itso-agent-node.service
 
 [Service]
 Type=notify
-# /run/itso/php 1733 (tạo lại sau reboot): mọi master tạo được socket của mình, không liệt kê/xóa socket của account khác.
+# /run/itso/php 1733: mọi master tạo được socket của mình, không liệt kê/xóa socket của account khác. Agent tạo lúc khởi
+# động (After= ở trên); ExecStartPre dưới chỉ là dự phòng khi thư mục còn (namespace dựng trước ExecStartPre).
 ExecStartPre=+/usr/bin/install -d -o root -g root -m 1733 /run/itso/php
 ExecStart=/bin/false
 ExecReload=/bin/kill -USR2 $MAINPID

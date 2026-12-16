@@ -487,3 +487,11 @@ func (d *Deps) phpExtInstall(ctx context.Context, env *envelope.Envelope) (map[s
 	sort.Slice(exts, func(i, j int) bool { return exts[i] < exts[j] })
 	return toData(contracts.PHPExtInstallResult{Installed: exts, Changed: len(added) > 0})
 }
+
+// EnsurePHPRunDir tạo /run/itso/php (tmpfs, mất sau reboot) lúc agent khởi động. ExecStartPre của itso-php@ không tự
+// tạo được: systemd dựng mount namespace (ReadWritePaths=/run/itso/php) trước ExecStartPre nên pool lỗi 226/NAMESPACE
+// và mọi site PHP trả 502 (VM test 16/12/2026). itso-php@ chạy After= agent.
+func EnsurePHPRunDir(d *Deps) error {
+	_, err := d.FS.EnsureDir(phpRunDir, fs.ModeSticky|0o733, platform.Owner{})
+	return err
+}

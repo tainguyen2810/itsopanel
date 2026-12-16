@@ -14,6 +14,9 @@ RestartSec=5s
 User=root
 RuntimeDirectory=itso
 RuntimeDirectoryMode=0755
+# Giữ /run/itso khi agent dừng/khởi động lại: trong đó có /run/itso/php (socket PHP-FPM của mọi site). Xóa đi thì
+# mọi site PHP 502 cho tới khi pool khởi động lại (VM test 16/12/2026: itso update/restart agent làm sập site).
+RuntimeDirectoryPreserve=yes
 UMask=0027
 NoNewPrivileges=no
 ProtectHome=no
