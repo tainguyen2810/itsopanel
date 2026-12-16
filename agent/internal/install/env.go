@@ -215,5 +215,27 @@ func (e *Env) as(name string) (*platform.Cred, error) {
 	if g == 0 {
 		g = u
 	}
-	return &platform.Cred{UID: uint32(u), GID: uint32(g)}, nil //nolint:gosec // uid hệ thống < 2^31
+	return &platform.Cred{UID: uint32(u), GID: uint32(g), Groups: e.groupsOf(name, g)}, nil //nolint:gosec // uid hệ thống < 2^31
+}
+
+// groupsOf: group chính + các group phụ có name trong danh sách thành viên (/etc/group). Không đặt thì lệnh chạy dưới
+// itso mất group itso-redis: artisan itso:reconcile của panel-restore-apply lỗi Redis "Permission denied".
+func (e *Env) groupsOf(name string, primary int) []uint32 {
+	gs := []uint32{uint32(primary)} //nolint:gosec // gid hệ thống < 2^31
+	for _, l := range strings.Split(e.readFile("/etc/group"), "\n") {
+		f := strings.Split(l, ":")
+		if len(f) < 4 || f[3] == "" {
+			continue
+		}
+		n, err := strconv.Atoi(f[2])
+		if err != nil || n == primary {
+			continue
+		}
+		for _, m := range strings.Split(f[3], ",") {
+			if m == name {
+				gs = append(gs, uint32(n)) //nolint:gosec // gid hệ thống < 2^31
+			}
+		}
+	}
+	return gs
 }

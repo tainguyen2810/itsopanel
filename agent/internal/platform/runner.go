@@ -94,7 +94,12 @@ type Cmd struct {
 }
 
 // Cred là uid/gid để hạ quyền tiến trình con.
-type Cred struct{ UID, GID uint32 }
+type Cred struct {
+	UID, GID uint32
+	// Groups: group phụ (rỗng → giữ hành vi cũ, không đặt group phụ). Lệnh của installer chạy dưới user hệ thống
+	// cần group phụ của user đó (itso → itso-redis, itso-agent-clients), VM test G6 16/12/2026.
+	Groups []uint32
+}
 
 func (c Cmd) String() string {
 	s := strings.Join(append([]string{c.Bin}, c.Args...), " ")
@@ -191,7 +196,11 @@ func (ExecRunner) Run(ctx context.Context, c Cmd) (Result, error) {
 	cmd.Env = append(cmd.Env, c.Env...)
 	cmd.Dir = "/"
 	if c.As != nil {
-		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: c.As.UID, Gid: c.As.GID, NoSetGroups: true}}
+		cr := &syscall.Credential{Uid: c.As.UID, Gid: c.As.GID, NoSetGroups: true}
+		if len(c.As.Groups) > 0 {
+			cr.NoSetGroups, cr.Groups = false, c.As.Groups
+		}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: cr}
 	}
 	var out, errb capped
 	cmd.Stdout, cmd.Stderr = &out, &errb
