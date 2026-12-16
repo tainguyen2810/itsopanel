@@ -92,8 +92,8 @@ if [ "$MODE" = dr-source ]; then
   bk=$(agent backup.run "{\"repo\":$R,\"kind\":\"panel\",\"account\":null,\"website_uuid\":null,\"site_dir\":null,\"databases\":[],\"excludes\":[],\"tags\":[\"itso\",\"type:panel\",\"manual\"],\"age_recipient\":\"$RCP\",\"meta\":$(meta null)}" --timeout 1800)
   if ok "$init" && ok "$bk"; then
     sid=$(data "$bk" '["snapshot_id"]')
-    printf 'REPO_UUID=%s\nREPO_PATH=%s\nREPO_PASSWORD=%s\nDEST=%s\nSNAPSHOT=%s\n' "$RU" "$RP" "$PW" "$DEST" "$sid" >"$KD/kit.env"
-    sudo -u postgres psql -d itso -tAc "select count(*) from hosting_accounts where status in ('active','suspended')" >"$KD/accounts" 2>/dev/null
+    printf 'REPO_UUID=%q\nREPO_PATH=%q\nREPO_PASSWORD=%q\nDEST=%q\nSNAPSHOT=%q\n' "$RU" "$RP" "$PW" "$DEST" "$sid" >"$KD/kit.env"
+    sudo -u postgres psql --cluster 16/itso -d itso -tAc "select count(*) from hosting_accounts where deleted_at is null and lifecycle_state in ('active','suspended')" >"$KD/accounts" 2>/dev/null
     tar -C / -cf /root/itso-dr-kit.tar "${KD#/}" "var/backups/itso/repos/$RP" && chmod 0600 /root/itso-dr-kit.tar
     row B6a "DR nguồn: backup panel (age) + gói khôi phục" "snapshot type:panel; gói /root/itso-dr-kit.tar" PASS "snapshot ${sid:0:8}, $(stat -c %s /root/itso-dr-kit.tar) byte; chép sang VM2 rồi chạy --dr-target"
   else
@@ -117,7 +117,7 @@ if [ "$MODE" = dr-target ]; then
     st=""; sleep 5
   done
   want=$(cat /root/itso-dr-kit/accounts 2>/dev/null | tr -d ' ')
-  have=$(sudo -u postgres psql -d itso -tAc "select count(*) from hosting_accounts where status in ('active','suspended')" 2>/dev/null | tr -d ' ')
+  have=$(sudo -u postgres psql --cluster 16/itso -d itso -tAc "select count(*) from hosting_accounts where deleted_at is null and lifecycle_state in ('active','suspended')" 2>/dev/null | tr -d ' ')
   ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
   dry=$(setpriv --reuid=itso --regid="$(id -g itso)" --init-groups $ART itso:dr-restore --dry-run --no-interaction 2>&1 | tail -n3)
   stat_ok=no; itso status >/dev/null 2>&1 && stat_ok=yes
