@@ -142,11 +142,8 @@ final class RestoreService
                 $limits = $this->quota->limits($acc);
                 $spec->step('account.ensure', ['account' => ProvisioningService::ref($acc), 'home_path' => $acc->home_path,
                     'shell' => '/usr/sbin/nologin', 'limits' => ProvisioningService::agentLimits($limits)]);
-                foreach ($newDbs as [$engine, $name]) {
-                    $spec->step(DataSpec::op($engine, 'owner_ensure'), ['account' => DataSpec::acct($acc)])
-                        ->step(DataSpec::op($engine, 'create'), ['account' => DataSpec::acct($acc), 'name' => $name,
-                            'charset' => $engine === 'postgresql' ? 'UTF8' : 'utf8mb4']);
-                }
+                // DB bản sao: KHÔNG tạo trước. backup.restore (mode new) tự ownerEnsure + tạo DB đích và từ chối khi DB đã có
+                // (already_exists): tạo trước ở đây làm mọi lượt khôi phục DB sang server khác thất bại (VM test G6 16/12/2026).
             }
             $spec->step('backup.restore', ['repo' => BackupSpec::repo($s->repository), 'snapshot_id' => $s->restic_snapshot_id, 'restore_uuid' => $rj->uuid,
                 'account' => DataSpec::acct($acc), 'mode' => $mode, 'items' => $agentItems, 'pre_restore_tags' => ['account:'.$acc->uuid]]);
