@@ -99,7 +99,7 @@ if want G3; then
   try_acct 'sudo -n true' && bad+=("account sudo được")
   try_acct 'touch /opt/itso/current/pwn' && bad+=("account ghi được /opt/itso")
   try_acct 'touch /etc/nginx/sites-enabled/pwn' && bad+=("account ghi được cấu hình nginx")
-  w=$(find / -xdev -perm -4000 -type f -writable 2>/dev/null | head -n3)
+  w=$(as_acct itsoa "$SL" find / -xdev -perm -4000 -type f -writable 2>/dev/null | head -n3) # dưới UID account, không phải root
   [ -z "$w" ] || bad+=("file setuid ghi được: $w")
   # Giả định Laravel bị RCE: kẻ tấn công có khóa HMAC của panel (agent_call.py dùng chính khóa đó).
   code() { jget "$1" 'd["body"]["error"]["code"] if d["body"] and not d["body"].get("ok") else "ok"'; }
