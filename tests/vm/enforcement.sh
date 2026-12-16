@@ -21,7 +21,8 @@ make_account() {
 }
 
 # UID thử ngoài dải panel cấp (20000+) để không trùng account thật trên node đã có account (VM test 16/12/2026).
-UA=${ENF_UID_A:-29001} UB=${ENF_UID_B:-29002}
+# Account test đã có (lần chạy trước) thì giữ UID của nó: quota.apply từ chối khi UID khác user thật.
+UA=${ENF_UID_A:-$(id -u itsoa 2>/dev/null || echo 29001)} UB=${ENF_UID_B:-$(id -u itsob 2>/dev/null || echo 29002)}
 A_OK=$(make_account itsoa "$UA")
 B_OK=$(make_account itsob "$UB")
 if [ "$A_OK" = True ] && [ "$B_OK" = True ]; then

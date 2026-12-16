@@ -250,7 +250,7 @@
     },
     "quotaHint": {
       "kernel": "Disk space and inode limits are enforced by the kernel for each hosting account.",
-      "soft": "The /home partition has no usrquota: the panel measures usage on a schedule and warns, without a hard stop. Turn on usrjquota in /etc/fstab and reboot to get kernel quota.",
+      "soft": "The /home partition has no usrquota: the panel measures usage on a schedule and warns, without a hard stop. Turn on usrjquota in /etc/fstab, install linux-modules-extra-$(uname -r) if the kernel lacks quota_v2 (cloud images), then reboot to get kernel quota.",
       "unknown": "The agent has not reported platform facts yet. Check the itso-agent service, then reload this step."
     },
     "quotaServer": "Server: {{name}}",

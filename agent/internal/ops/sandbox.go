@@ -18,6 +18,8 @@ type Sim struct {
 	FS *platform.FS
 	// MountOptions: dòng findmnt trả về cho /home (mặc định có usrjquota → quota_mode "kernel").
 	Mount string
+	// QuotaOff: mount có usrjquota nhưng `quotaon -p` báo "is off" (kernel thiếu quota_v2, chưa quotaon).
+	QuotaOff bool
 
 	mu        sync.Mutex
 	acl       map[string][]string
@@ -181,6 +183,13 @@ func (s *Sim) Handle(c platform.Cmd) (platform.Result, bool) {
 		return s.lego(c), true
 	case "findmnt":
 		return ok(s.Mount + "\n"), true
+	case "quotaon":
+		if len(a) > 1 && a[1] == "-p" {
+			if s.QuotaOff {
+				return ok("user quota on / (/dev/sda1) is off\n"), true
+			}
+			return ok("user quota on / (/dev/sda1) is on\n"), true
+		}
 	case "setquota":
 		if len(a) == 7 {
 			s.quota[a[1]] = [4]string{a[2], a[3], a[4], a[5]}

@@ -250,7 +250,7 @@
     },
     "quotaHint": {
       "kernel": "Giới hạn dung lượng và inode được kernel chặn cứng theo tài khoản hosting.",
-      "soft": "Phân vùng /home chưa bật usrquota: panel đo dung lượng định kỳ và cảnh báo, không chặn cứng. Bật usrjquota trong /etc/fstab rồi khởi động lại để có quota kernel.",
+      "soft": "Phân vùng /home chưa bật usrquota: panel đo dung lượng định kỳ và cảnh báo, không chặn cứng. Bật usrjquota trong /etc/fstab, cài linux-modules-extra-$(uname -r) nếu kernel thiếu quota_v2 (image cloud), rồi khởi động lại để có quota kernel.",
       "unknown": "Agent chưa báo thông tin nền tảng. Kiểm tra dịch vụ itso-agent rồi tải lại bước này."
     },
     "quotaServer": "Máy chủ: {{name}}",

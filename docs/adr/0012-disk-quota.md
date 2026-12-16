@@ -11,7 +11,7 @@ Gói giới hạn `disk_mb` và `inode_limit`. Mọi file account tạo đều m
 ## Quyết định
 
 1. Chế độ `quota_mode` do agent phát hiện và báo trong `system.info`:
-   - `kernel`: filesystem chứa `/home` đang bật user quota (`quotaon -p` báo "user quota on", hoặc mount option `usrquota`/`usrjquota`/`uquota`).
+   - `kernel`: filesystem chứa `/home` có mount option user quota (`usrquota`/`usrjquota`/`uquota`) và `quotaon -p` không báo "is off" (mount có option nhưng kernel thiếu `quota_v2`, ví dụ image cloud chưa cài `linux-modules-extra`, thì kernel không chặn ghi → `soft`).
    - `soft`: không bật được. Agent vẫn đo bằng `du`-tương đương (duyệt cây thư mục với `fstatat`, không theo symlink) trong `quota.report`; panel cảnh báo và chặn tạo mới khi vượt. Wizard bước 6 hiện cảnh báo đỏ "Disk quota không được thực thi bởi kernel" kèm hướng dẫn.
 2. `quota.apply` ở chế độ `kernel`:
 

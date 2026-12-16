@@ -216,6 +216,10 @@ func (e *Env) quotaMode(ctx context.Context) string {
 	for _, o := range strings.Split(f[2], ",") {
 		k, _, _ := strings.Cut(o, "=")
 		if k == "usrquota" || k == "usrjquota" || k == "uquota" || k == "quota" {
+			// Có option nhưng kernel chưa bật (thiếu module quota_v2, chưa quotaon) thì không chặn ghi.
+			if q := e.try(ctx, "quotaon", "-p", "-u", f[0]); strings.Contains(string(q.Stdout)+string(q.Stderr), "is off") {
+				return "soft"
+			}
 			return "kernel"
 		}
 	}
