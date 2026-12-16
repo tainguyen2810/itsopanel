@@ -148,6 +148,9 @@ echo "<h1>ITSO VM8 $(date -Is)</h1>" >"$SITE_ROOT/public/index.html"
 head -c 2000000 /dev/urandom >"$SITE_ROOT/public/assets/blob.bin"
 for i in $(seq 1 50); do echo "trang $i" >"$SITE_ROOT/public/assets/p$i.txt"; done
 chown -R $A:$A "$SITE_ROOT"
+# Như panel: tạo bố cục site (ACL www-data, thư mục log /var/log/itso/sites/<user>/<site>) trước vhost, không thì nginx -t lỗi.
+sl=$(agent fs.site_layout.ensure "{\"account\":$AJ,\"site_dir\":\"$DOM\"}")
+ok "$sl" || b0+="site_layout: $(err "$sl"); "
 vh=$(agent nginx.vhost.apply "{\"account\":$AJ,\"website_uuid\":\"$SITE\",\"site_dir\":\"$DOM\",\"type\":\"static\",\"server_names\":[\"$DOM\"],\"document_root\":\"public\",\"php_socket\":null,\"tls\":null,\"client_max_body_size\":\"16m\",\"extra_headers\":{},\"suspended\":false,\"redirect_names\":[],\"http2\":true,\"proxy_port\":null,\"redirects\":[]}")
 ok "$vh" || b0+="vhost: $(err "$vh"); "
 if [ -z "$b0" ] && [ "$(hit /)" = 200 ]; then
@@ -243,7 +246,13 @@ if [ -n "$RR" ] && ok "$b3"; then
   cut4=$(cat /root/itso-vm8-b4.json)
   nft delete table inet itso_vm8 && NFT_RULE=no
   n4b=$(count_snaps "$RR" type:files)
-  re=$(run_files "$RR" --timeout 1800)
+  # Lần bị cắt có thể còn chạy trong agent (restic đang retry/bị dừng ở deadline) sau khi client đã thôi chờ: agent trả
+  # repo_locked (retryable) cho tới khi lần đó kết thúc. Panel tự thử lại job retryable; ở đây chờ tối đa 15 phút.
+  for _ in $(seq 1 30); do
+    re=$(run_files "$RR" --timeout 1800)
+    [ "$(code "$re")" = repo_locked ] || break
+    sleep 30
+  done
   n4c=$(count_snaps "$RR" type:files)
   if ! ok "$cut4" && [ "$n4a" = "$n4b" ] && ok "$re" && [ "$n4c" = "$((n4a + 1))" ]; then
     row B4 "Mất mạng giữa chừng tới đích" "op lỗi, không ghi nhận snapshot; lần sau chạy tiếp xong" PASS "lần cắt → $(code "$cut4"); snapshot $n4a → $n4b → $n4c; lần sau thêm $(data "$re" '["data_added_bytes"]' 2>/dev/null) byte"
