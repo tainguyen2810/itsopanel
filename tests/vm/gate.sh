@@ -164,9 +164,9 @@ fi
 
 # ------------------------------------------------------------ G6, G7 (báo cáo của bộ nhiều VM)
 if want G6; then
-  if [ -n "$G6R" ] && [ "$(st "$G6R" B6)" = PASS ] && grep -q 'server_restore=PASS' "$G6R"; then
+  if [ -n "$G6R" ] && [ "$(st "$G6R" B6b)" = PASS ] && grep -q 'server_restore=PASS' "$G6R"; then
     gate G6 pass "DR control plane (B6) + khôi phục cả server ($G6R)"
-  elif [ -n "$G6R" ] && [ "$(st "$G6R" B6)" = PASS ]; then
+  elif [ -n "$G6R" ] && [ "$(st "$G6R" B6b)" = PASS ]; then
     gate G6 partial "DR control plane B6 PASS; chưa có khôi phục cả server sang máy khác (docs/gate/G6.md §VM)"
   else
     gate G6 partial "cần báo cáo phase8.sh --dr-target trên VM thứ hai (--g6-report)"
