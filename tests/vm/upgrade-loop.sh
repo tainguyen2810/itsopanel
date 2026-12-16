@@ -44,7 +44,8 @@ ver() { itso version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.
 panel_ok() { [ "$(curl -sk -o /dev/null -w '%{http_code}' --max-time 3 "https://127.0.0.1:$(python3 -c 'import json; print(json.load(open("/etc/itso/panel.json"))["port"])')/api/v1/system/health")" = 200 ]; }
 healthy() { itso doctor >/dev/null 2>&1 && panel_ok; }
 wait_healthy() { local i; for i in $(seq 1 "${1:-120}"); do healthy && return 0; sleep 1; done; return 1; }
-trap 'kill "$PROBE" "$PPROBE" 2>/dev/null; write_report' EXIT
+PROBE="" PPROBE=""
+trap 'kill $PROBE $PPROBE 2>/dev/null; write_report' EXIT
 
 # ------------------------------------------------------------ site account để đo gián đoạn
 ART="/opt/itso/current/bin/frankenphp php-cli /opt/itso/current/api/artisan"
@@ -56,14 +57,19 @@ api() {
     --execute "require '$LIB'; vm_api_main();" 2>/dev/null | sed -n 's/^@@//p' | tail -n1
 }
 if [ ! -f "$ST/site" ]; then
-  SRV=$(jget "$(api GET '/servers?per_page=100')" "d['body']['data'][0]['uuid']")
+  # Site đo phải nằm trên control plane (curl 127.0.0.1): chọn server srv-local/role control, không lấy [0] (có thể là node).
+  SRV=$(jget "$(api GET '/servers?per_page=100')" "next((s['uuid'] for s in d['body']['data'] if s.get('role') in ('control','control_plane') or s['name']=='srv-local'), d['body']['data'][0]['uuid'])")
   pkg=$(vm_pkg); own=$(vm_owner vm12)
   r=$(api POST /hosting-accounts "{\"server_uuid\":\"$SRV\",\"package_uuid\":\"$pkg\",\"username\":\"vm12\",\"primary_domain\":\"$SITE\",\"owner_user_uuid\":\"$own\"}")
+  for _ in $(seq 1 120); do id vm12 >/dev/null 2>&1 && break; sleep 1; done
+  # Tạo account không tự tạo website: tạo website tĩnh (sites/<domain>/public, VM test 16/12/2026).
+  AUUID=$(jget "$(api GET '/hosting-accounts?per_page=100')" "next(a['uuid'] for a in d['body']['data'] if a['username']=='vm12')")
+  api POST /websites "{\"hosting_account_uuid\":\"$AUUID\",\"primary_domain\":\"$SITE\",\"type\":\"static\",\"ssl_mode\":\"none\"}" >/dev/null
   for _ in $(seq 1 300); do
     id vm12 >/dev/null 2>&1 && [ "$(curl -s -o /dev/null -w '%{http_code}' --resolve "$SITE:80:127.0.0.1" "http://$SITE/")" != 000 ] && break
     sleep 1
   done
-  doc=$(find /home/vm12 -maxdepth 4 -type d -path "*$SITE*" -name public_html 2>/dev/null | head -n1)
+  doc=$(find /home/vm12 -maxdepth 4 -type d -path "*$SITE*" \( -name public -o -name public_html \) 2>/dev/null | head -n1)
   [ -n "$doc" ] && as_acct vm12 "itso-acct-$(id -u vm12).slice" sh -c "echo itso-vm12-ok > '$doc/index.html'"
   echo "$SITE" > "$ST/site"
 fi
