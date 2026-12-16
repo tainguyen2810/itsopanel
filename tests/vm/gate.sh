@@ -149,7 +149,7 @@ if want G5; then
     itso rollback >>"$log" 2>&1; path+=" → rollback $(ver)"
     itso update --release-dir "$REL3" >>"$log" 2>&1; path+=" → $(ver)"
     [ -n "${PROBE:-}" ] && kill "$PROBE" 2>/dev/null
-    bad=$(grep -cv '^200$' "$ST/g5-site.log" 2>/dev/null || echo 0)
+    bad=$(grep -cv '^200$' "$ST/g5-site.log" 2>/dev/null); bad=${bad:-0} # grep -c in 0 và thoát 1: không thêm "|| echo 0"
     if [ "$path" = "$V2 → $V3 → rollback $V2 → $V3" ] && itso doctor >/dev/null 2>&1; then
       if [ -n "$SITE" ] && [ "$bad" -eq 0 ]; then gate G5 pass "$V1 → $path; site $SITE 0 lỗi HTTP ($(wc -l < "$ST/g5-site.log") yêu cầu)"
       elif [ -z "$SITE" ]; then gate G5 partial "$V1 → $path; chưa đo site (chạy upgrade-loop.sh trước để có site vm12)"
