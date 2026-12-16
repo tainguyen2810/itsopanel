@@ -451,7 +451,9 @@ final class MigrationService
         $rid = fn (): string => self::subUuid($m->uuid, $spec->type.':'.(++$n));
         if ($items !== []) {
             $spec->step('backup.restore', ['repo' => BackupSpec::repo($repo), 'snapshot_id' => $filesSnap, 'restore_uuid' => $rid(),
-                'account' => DataSpec::acct($a), 'mode' => 'overwrite', 'items' => $items, 'pre_restore_tags' => []]);
+                'account' => DataSpec::acct($a), 'mode' => 'overwrite', 'items' => $items, 'pre_restore_tags' => [],
+                // Ở đích chỉ giữ một bản site: bản đồng bộ trước bị thay thì xóa (nguồn vẫn còn đến khi dọn).
+                'discard_replaced' => true]);
         }
         foreach ($this->dbs($a) as $d) {
             if (! isset($dbSnaps[$d->name])) {
